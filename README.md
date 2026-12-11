@@ -1,6 +1,6 @@
 # 研发中心 Agent 协作方案
 
-四个专职 agent 串成一条流水线：**需求设计部 → 开发部 → 测试部 → 评审部 → 交付**。每个 agent 只干自己那段，交接靠磁盘上的文件，不靠对话上下文。
+五个 agent：**编排 agent 统筹，需求设计部 → 开发部 → 测试部 → 评审部四个部门各为独立上下文的 subagent**。部门之间交接靠磁盘上的文件，编排 agent 只读各部门的 JSON 回执、只传文件路径——这样测试部确实不知道开发部"希望它过"，评审部确实没参与过测试。
 
 ## 1. 目录与产物
 
@@ -30,16 +30,16 @@
 
 ## 2. 职责边界
 
-| | 需求设计部 | 开发部 | 测试部 | 评审部 |
-|---|---|---|---|---|
-| 核心问题 | 做成什么样 | 怎么做到 | 做到了没有 | 测试的结论站不站得住 |
-| 产出物 | `codebase-notes.md` + `design.md` + `split-map.md` | 代码 + `dev-report.md` | `verification-report.md` + `defects.json` | `review.json` |
-| 可写范围 | `01-prd/`、`02-design/` | 业务代码 + `03-dev/` | `04-qa/` | 无（只读） |
-| 不可写 | 代码、测试产物 | 设计与测试产物 | 业务代码、设计、开发报告 | 一切 |
-| 决定权 | 需求口径、AC、风险、拆分 | 实现方式 | 缺陷定级、ACCEPT/REJECT | 交付前放行 |
-| 不许做 | 技术选型、编造业务规则、重新提问已决策项 | 自行裁决设计矛盾、绕着已 PASS 的 AC 打补丁 | 凭读代码就给 PASS、跳过 diff、跳过假设核验 | 重做测试、审设计合不合理 |
+| | 编排 agent | 需求设计部 | 开发部 | 测试部 | 评审部 |
+|---|---|---|---|---|---|
+| 核心问题 | 下一步该谁、回执过没过门禁 | 做成什么样 | 怎么做到 | 做到了没有 | 测试的结论站不站得住 |
+| 产出物 | `pipeline-state.json` + `delivery-note.md` | `codebase-notes.md` + `design.md` + `split-map.md` | 代码 + `dev-report.md` | `verification-report.md` + `defects.json` | `review.json` |
+| 可写范围 | `99-delivery/` + `pipeline-state.json` | `01-prd/`、`02-design/` | 业务代码 + `03-dev/` | `04-qa/` | 无（只读） |
+| 不可写 | 02~05 目录、业务代码 | 代码、测试产物 | 设计与测试产物 | 业务代码、设计、开发报告 | 一切 |
+| 决定权 | 调度顺序、何时暂停转交人 | 需求口径、AC、风险、拆分 | 实现方式 | 缺陷定级、ACCEPT/REJECT | 交付前放行 |
+| 不许做 | 读产物正文、复述内容进 prompt、替部门判断 | 技术选型、编造业务规则、重新提问已决策项 | 自行裁决设计矛盾、绕着已 PASS 的 AC 打补丁 | 凭读代码就给 PASS、跳过 diff、跳过假设核验 | 重做测试、审设计合不合理 |
 
-边界一句话：**设计部管「该是什么」，开发部管「怎么实现」，测试部管「是不是真的」，评审部管「真的证明了吗」。**
+边界一句话：**编排 agent 管「下一步该谁」，设计部管「该是什么」，开发部管「怎么实现」，测试部管「是不是真的」，评审部管「真的证明了吗」。**
 
 ## 3. 主流程与门禁
 
@@ -182,11 +182,29 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 
 ## 10. 怎么用
 
-四个 agent 的定义分别在：
+### 隔离是怎么来的
 
-- [requirement-design/SKILL.md](requirement-design/SKILL.md) —— 需求设计部：一次性提问、DEC 落盘、代码侦察、拆分与编号段、影响面、自审
+部门之间不共享上下文，靠两件事：**每个部门是独立 subagent**，只装自己那份 SKILL.md 的系统提示词；**编排 agent 只看回执 JSON、只传路径**，不读产物正文。如果由主对话传话，传话者的上下文会被所有部门污染，它就会忍不住替部门做判断——隔离就没了。
+
+### 跑流水线
+
+加载 `orchestrator/SKILL.md`，把 PRD 路径和仓库路径给它，它会：
+
+1. 建 `.rd/<slug>/` 工作目录，调设计部
+2. 设计部回 `HOLD` → 把问题转给你，你答完它把回答原文交回设计部续做
+3. 设计部回 `READY` → 调开发部；开发部回 `DONE` → 调测试部；测试部回 `ACCEPT` → 调评审部
+4. 任何部门回 `REJECT_*` / `BLOCKED` → 按第 6 节路由回对应部门，轮次 +1
+5. 评审部回 `APPROVE` → 生成交付说明，提示你确认假设
+6. 任一路径超 3 轮、或评审部标 `severe` → 停下汇报
+
+你全程只需回应：设计部的一次性提问、开发部 `NEED_DECISION`、最后的假设确认。
+
+### 各 agent 定义
+
+- [orchestrator/SKILL.md](orchestrator/SKILL.md) —— 编排 agent：调度、门禁判定、回流路由、暂停转交
+- [requirement-design/SKILL.md](requirement-design/SKILL.md) —— 需求设计部：一次性提问、DEC 落盘、代码侦察、拆分与编号段、影响面、自审、追加模式
 - [development/SKILL.md](development/SKILL.md) —— 开发部：基线、分批实现、反例自测、NEED_DECISION、假设上限、根因、回归影响面声明
-- [qa/SKILL.md](qa/SKILL.md) —— 测试部：范围核对、diff 必读、PRD 抽查、假设核验、只回归受影响 AC
+- [qa/SKILL.md](qa/SKILL.md) —— 测试部：环境确认、范围核对、diff 必读、PRD 抽查、假设核验、只回归受影响 AC
 - [review/SKILL.md](review/SKILL.md) —— 评审部：独立复核测试结论，复跑抽检
 
 模板与指南在：
@@ -196,7 +214,6 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 - [qa/references/verification-checklist.md](qa/references/verification-checklist.md) —— 交付前验证清单 + 报告骨架
 - [references/delivery-note-template.md](references/delivery-note-template.md) —— 交付说明模板
 
-用法两种：
+### 挂成技能
 
-- **手动串**：依次把对应 SKILL.md 里的系统提示词投给对应 agent，按本文件的目录约定传 workdir
-- **挂成技能**：把各目录放到技能根下，用 `rd-requirement-design` / `rd-development` / `rd-qa` / `rd-review` 加载
+把 `E:\Agent\develop-dep` 加进 DSH 的 `customSkillDirs`，或把各目录拷到技能根下，之后 `/rd-orchestrator` 直接起流水线，各部门 SKILL 由编排方按路径加载。
