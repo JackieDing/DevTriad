@@ -69,7 +69,7 @@ PRD
 四道门禁，全自动可判：
 
 - **Gate 1（设计→开发）**：`status=READY` 且 `blockingQuestions=0` 且 `design.md` 含「业务要点」「可能出现的问题」「既有功能影响面」「A11 PRD 覆盖矩阵」四部分（涉及界面/图表的还须有 A13 交互态与空态）；`recon=false` 时必须有对应 Q 条目且影响面写「未知（未侦察）」而非「无影响」
-- **Gate 2（开发→测试）**：`status=DONE` 且 `unverified` 为空或已列明原因 且 `acCovered`（**累计全量**，非本轮增量）覆盖全部 AC 且 `assumptions<=3`。**dev-report 必须是最终状态的报告**：一旦改动了代码，第 1 节变更清单、第 2 节 AC 对照、第 3 节自测证据都要按最终代码填写；「打样完成、本轮无代码改动」这类阶段性结论不能留作最终报告——代码改了而报告还停在打样版，`acCovered` 为空，Gate 2 会卡住，测试部也没法开始
+- **Gate 2（开发→测试）**：`status=DONE` 且 `unverified` 为空或已列明原因 且 `acCovered`（**累计全量**，非本轮增量）覆盖全部 AC 且 `assumptions<=3`。**dev-report 必须是最终状态的报告**：一旦改动了代码，第 1 节变更清单、第 2 节 AC 对照、第 3 节自测证据都要按最终代码填写；「打样完成、本轮无代码改动」这类阶段性结论不能留作最终报告——代码改了而报告还停在打样版，`acCovered` 为空，Gate 2 会卡住，测试部也没法开始。**编排方在 Gate 2 做机械核对**：用 `git diff --stat <baseline HEAD>` 拿实际改动文件名，与回执 `changedFiles` 比对，对不上就打回——只比文件名不读内容，专门拦报告落后于代码的情况。**设计里严重度「高」、归属「开发」的 R 没有自测证据的不算 DONE**，验不了只能 BLOCKED
 - **Gate 3（测试→评审）**：`verdict=ACCEPT` 且 `p0=0` 且 `p1=0` 且 `scopeMismatch=false`
 - **Gate 4（评审→交付）**：`review.verdict=APPROVE`
 

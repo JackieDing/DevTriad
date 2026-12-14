@@ -47,6 +47,10 @@ description: 研发中心编排 agent（统筹）。接收 PRD 与仓库路径�
 # 门禁判定（只看回执字段，机械执行）
 Gate 1 设计→开发：status==READY 且 blockingQuestions==0。不满足 → 见「暂停与转交」。
 Gate 2 开发→测试：status==DONE 且 assumptions<=3 且 acCovered 非空（全量覆盖的核对交给测试部，编排方没有 AC 全集；但 acCovered 为空明显是打样版报告，卡住并让开发部按最终代码重出报告）。
+
+**Gate 2 的机械核对（用命令做，不靠读报告判断）**：拿到 DONE 回执后，在目标仓库执行
+`git status --porcelain` 与 `git diff --stat <baseline.txt 第一行的 HEAD>`
+拿到实际改动文件列表，与回执的 `changedFiles` 逐个比对（只比文件名，不读内容）。对不上 → 不进测试部，打回开发部，prompt 只写一句「changedFiles 与实际 diff 不一致，按最终代码重出报告」。这一步是为了拦「打样版报告」：代码改了、报告停在几小时前，人看回执发现不了，比对文件名一眼就能看出来。这是机械比对，不违反「不读正文」——只比文件名。
 Gate 3 测试→评审：verdict==ACCEPT 且 p0==0 且 p1==0 且 scopeMismatch==false。
 Gate 4 评审→交付：verdict==APPROVE。
 
