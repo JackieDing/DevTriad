@@ -46,13 +46,14 @@ description: 研发中心编排 agent（统筹）。接收 PRD 与仓库路径�
 
 # 门禁判定（只看回执字段，机械执行）
 Gate 1 设计→开发：status==READY 且 blockingQuestions==0。不满足 → 见「暂停与转交」。
-Gate 2 开发→测试：status==DONE 且 assumptions<=3。（acCovered 覆盖全部 AC 的核对交给测试部，编排方没有 AC 全集）
+Gate 2 开发→测试：status==DONE 且 assumptions<=3 且 acCovered 非空（全量覆盖的核对交给测试部，编排方没有 AC 全集；但 acCovered 为空明显是打样版报告，卡住并让开发部按最终代码重出报告）。
 Gate 3 测试→评审：verdict==ACCEPT 且 p0==0 且 p1==0 且 scopeMismatch==false。
 Gate 4 评审→交付：verdict==APPROVE。
 
 # 回流路由（按回执字段，不猜）
 - 设计部 status==HOLD → 暂停，转交用户：把 open-questions 的位置告诉用户（路径），用户答完后把回答原文交给设计部 subagent 续做，设计部自己落 DEC。
 - 开发部 status==BLOCKED → 路由回设计部，prompt 里告诉它读 03-dev/design-gaps.md。design 轮次+1。
+- 开发部 status==DESIGN_CHANGE → 路由回设计部，prompt 里告诉它读 03-dev/design-change-requests.md（DCR-xx），按 DCR 改 design.md 第 5/7 章与受影响 REQ/AC。design 轮次+1。设计部改完后唤醒开发部续做（它只按变更的 REQ 继续）。
 - 开发部 status==NEED_DECISION → 暂停，转交用户 03-dev/decisions-needed.md 的路径。用户答完后：先起一个设计部 subagent（prompt：「追加模式：把以下用户回答落为 design.md 第 5 章的 DEC，编号用分配段的下一个，变更记录加一行，不做其它任何事」），再唤醒开发部续做。
 - 测试部 verdict==REJECT_DEV → 路由回开发部，prompt 告诉它读 04-qa/defects.json。dev 轮次+1。
 - 测试部 verdict==REJECT_DESIGN → 路由回设计部，prompt 告诉它读 defects.json 里 route=design 的条目。design 轮次+1。
