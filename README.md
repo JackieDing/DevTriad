@@ -252,10 +252,10 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 
 ### 挂成技能
 
-**当前状态：`rd-*` 尚未注册到 DSH 的 `customSkillDirs`**（preset 的技能目录里只有 `react-best-practices`）。在注册之前，入口靠两条兜底：仓库根 `AGENTS.md` 指向 `orchestrator/SKILL.md`；以及按文件路径直接读 `orchestrator/SKILL.md`。
+**已注册**：`E:\Agent\develop-dep` 已加入 preset `cordis.patch.yml` 的 `skill-filesystem.customSkillDirs`（备份在 `cordis.patch.yml.bak-20261215`）。DSH 需重启一次读取新配置后技能目录才会出现 `rd-orchestrator`；重启前入口靠仓库根 `AGENTS.md` 指向 `orchestrator/SKILL.md`，或按文件路径直接读 `orchestrator/SKILL.md`。
 
-注册方式：把 `E:\Agent\develop-dep` 加进 `customSkillDirs`，或把五个 skill 目录拷到技能根下（`orchestrator/`、`requirement-design/`、`development/`、`qa/`、`review/`）。
+技能发现规则：该目录下每个 `<子目录>/SKILL.md` 算一个技能；根下的 `README.md`、`AGENTS.md` 没有 frontmatter，会被忽略（仅日志警告）。
 
-**注册后技能目录里只会出现 `rd-orchestrator`**：四个部门 SKILL 的 frontmatter 设了 `disable-model-invocation: true` + `user-invocable: false`，模型不会自动加载它们、用户也不能用 `/rd-requirement-design` 之类直接调用，`skill` 工具同样加载不到。它们只能由编排 agent 按路径交给 subagent 去读文件。这样入口在机制上只有一个，不靠模型自觉。
+**技能目录里只会出现 `rd-orchestrator`**：四个部门 SKILL 的 frontmatter 设了 `disable-model-invocation: true` + `user-invocable: false`，模型不会自动加载它们、用户也不能用 `/rd-requirement-design` 之类直接调用，`skill` 工具同样加载不到。它们只能由编排 agent 按路径交给 subagent 去读文件。这样入口在机制上只有一个，不靠模型自觉。
 
 用法：`/rd-orchestrator` 起头，后面跟 PRD 路径和仓库路径；或让模型自动按 `rd-orchestrator` 的 description 选中它。用户贴原始 PRD 时，应加载的是 `rd-orchestrator`。
