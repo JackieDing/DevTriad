@@ -6,19 +6,25 @@
 
 **快速开始**：加载 `rd-orchestrator`（或读 `orchestrator/SKILL.md`）→ 给它 PRD 路径 + 仓库路径。就这一步，剩下的由它调度。
 
-## 0. 入口路由（AGENTS.md）
+## 0. 项目规则与入口路由
 
-仓库根有 `AGENTS.md`：收到原始 PRD 时先读 `orchestrator/SKILL.md`，不要直接加载部门 SKILL 开工；部门只由编排 agent 用 `subagent` 派发。DSH 会把工作区 `AGENTS.md` 注入到上下文，作为技能没注册时的兜底入口。
+**项目规则采集（所有部门）**：目标项目的 `AGENTS.md` / `CLAUDE.md` / 被引用的强制规则文件（如 `I18N.md`、`.cursor/rules/`）**必须被显式读取**——DSH 的 `agent-instructions` 只自动注入「会话 cwd 所在项目」的规则链和用户级 `~/.dsh/AGENTS.md`；当会话 cwd 是 `E:\Agent\develop-dep`、目标仓库在别处时，目标仓库的规则不会被自动注入到部门子代理。所以：
+
+- 编排 agent 在入口检查时找到目标仓库的规则文件路径（`ruleFiles`），传路径给每个 subagent
+- 设计部按 `references/project-rules.md` 采集并记入 `codebase-notes.md` 第 8 节（每条标来源文件:行），把可判定的规则转成 AC / R
+- 开发部动手前读第 8 节并打开来源文件确认；测试部增加「项目规则符合性」一维（违反强制规则记 P1）；评审部核对测试是否覆盖了第 8 节
+
+**入口路由（AGENTS.md）**：仓库根有 `AGENTS.md`：收到原始 PRD 时先读 `orchestrator/SKILL.md`，不要直接加载部门 SKILL 开工；部门只由编排 agent 用 `subagent` 派发。DSH 会把工作区 `AGENTS.md` 注入到上下文，作为技能没注册时的兜底入口。（这个 `AGENTS.md` 只面向入口会话；部门子代理收到的是部门 SKILL 路径，按那个执行。）
 
 ## 1. 目录与产物
 
 ```
 <repo>/.rd/<slug>/
-├── pipeline-state.json      # 编排状态：slug/repo/rulesVersion/status(RUNNING|PAUSED|DONE|ABORTED)/round/log（每条含 dispatcher、generatedAt、receipt）
+├── pipeline-state.json      # 编排状态：slug/repo/rulesVersion/status(RUNNING|PAUSED|DONE|ABORTED)/ruleFiles(目标仓库规则路径)/round/log（每条含 dispatcher、generatedAt、receipt）
 ├── 01-prd/
 │   └── prd.md              # 输入：原始 PRD 快照。设计部读取时复制到这里并记指纹，后续所有部门只读这份快照
 ├── 02-design/
-│   ├── codebase-notes.md   # 代码侦察笔记（定向用，三部共用）
+│   ├── codebase-notes.md   # 代码侦察笔记（定向用，三部共用；第 8 节=项目规则（强制））
 │   ├── design.md           # 详细设计（含业务要点 + 可能出现的问题 + 影响面 + 决策记录；第 5 章是 DEC/Q/AS 唯一权威）
 │   └── split-map.md        # 子需求拆分表 + 编号段分配（拆了才建）
 ├── 03-dev/
@@ -245,9 +251,10 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 
 模板与指南在：
 
-- [requirement-design/references/code-recon.md](requirement-design/references/code-recon.md) —— 代码侦察四层漏斗
+- [requirement-design/references/code-recon.md](requirement-design/references/code-recon.md) —— 代码侦察四层漏斗（第 0 层含项目规则采集）
 - [requirement-design/references/design-template.md](requirement-design/references/design-template.md) —— 详细设计文档模板
 - [qa/references/verification-checklist.md](qa/references/verification-checklist.md) —— 交付前验证清单 + 报告骨架
+- [references/project-rules.md](references/project-rules.md) —— 项目规则采集约定（读哪些规则文件、怎么记、怎么验）
 - [references/delivery-note-template.md](references/delivery-note-template.md) —— 交付说明模板
 
 ### 挂成技能
