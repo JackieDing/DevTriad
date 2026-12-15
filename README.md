@@ -2,7 +2,7 @@
 
 五个 agent：**编排 agent 是全流程唯一入口**，从用户给出原始 PRD 那一刻就接管；它按门禁调度需求设计部 → 开发部 → 测试部 → 评审部四个部门（各为独立上下文的 subagent）。部门之间交接靠磁盘上的文件，编排 agent 只读各部门的 JSON 回执、只传文件路径——这样测试部确实不知道开发部"希望它过"，评审部确实没参与过测试。
 
-**唯一入口**：PRD 一进来，第一个被加载的必须是 `orchestrator/SKILL.md`，不是任何部门。什么时候进入设计、什么时候进入开发、测试、评审，都由编排 agent 按门禁裁决。四个部门的 SKILL 只由编排方按路径加载后派给 subagent，不能作为用户入口。**用户绕过编排直接让某个部门开工（比如直接贴 PRD 说"设计一下"）就是绕过入口**——实际发生过一次：设计部和开发部在同一个会话里做完，测试部、评审部、编排 agent 从头到尾没启动（`rd-orchestrator` 在会话里出现 0 次）。
+**唯一入口**：PRD 一进来，第一个被加载的必须是 `orchestrator/SKILL.md`，不是任何部门。什么时候进入设计、什么时候进入开发、测试、评审，都由编排 agent 按门禁裁决。四个部门的 SKILL 只由编排方按路径交给 subagent 读文件，不能作为用户入口，也不进技能目录（见 §10「挂成技能」）。**用户绕过编排直接让某个部门开工（比如直接贴 PRD 说"设计一下"）就是绕过入口**——实际发生过一次：设计部和开发部在同一个会话里做完，测试部、评审部、编排 agent 从头到尾没启动（`rd-orchestrator` 在会话里出现 0 次）。
 
 **快速开始**：加载 `rd-orchestrator`（或读 `orchestrator/SKILL.md`）→ 给它 PRD 路径 + 仓库路径。就这一步，剩下的由它调度。
 
@@ -254,4 +254,8 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 
 **当前状态：`rd-*` 尚未注册到 DSH 的 `customSkillDirs`**（preset 的技能目录里只有 `react-best-practices`）。在注册之前，入口靠两条兜底：仓库根 `AGENTS.md` 指向 `orchestrator/SKILL.md`；以及按文件路径直接读 `orchestrator/SKILL.md`。
 
-注册方式：把 `E:\Agent\develop-dep` 加进 `customSkillDirs`，或把五个 skill 目录拷到技能根下（`orchestrator/`、`requirement-design/`、`development/`、`qa/`、`review/`）。注册后**入口只有 `/rd-orchestrator`**：它负责加载并派发其余四个部门 SKILL，部门 SKILL 不作为用户入口。用户贴原始 PRD 时，应加载的是 `rd-orchestrator`。
+注册方式：把 `E:\Agent\develop-dep` 加进 `customSkillDirs`，或把五个 skill 目录拷到技能根下（`orchestrator/`、`requirement-design/`、`development/`、`qa/`、`review/`）。
+
+**注册后技能目录里只会出现 `rd-orchestrator`**：四个部门 SKILL 的 frontmatter 设了 `disable-model-invocation: true` + `user-invocable: false`，模型不会自动加载它们、用户也不能用 `/rd-requirement-design` 之类直接调用，`skill` 工具同样加载不到。它们只能由编排 agent 按路径交给 subagent 去读文件。这样入口在机制上只有一个，不靠模型自觉。
+
+用法：`/rd-orchestrator` 起头，后面跟 PRD 路径和仓库路径；或让模型自动按 `rd-orchestrator` 的 description 选中它。用户贴原始 PRD 时，应加载的是 `rd-orchestrator`。

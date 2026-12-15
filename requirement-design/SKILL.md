@@ -1,5 +1,7 @@
 ---
 name: rd-requirement-design
+disable-model-invocation: true
+user-invocable: false
 description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的详细设计，产出含「业务要点」与「可能出现的问题」两个必备部分的 design.md，并为每条需求点给出可判定的验收条件。先做代码侦察并产出 codebase-notes.md，开工前把所有需要人决策的问题一次性问完、答完落为 DEC 条目。本技能非入口：由编排 agent（rd-orchestrator）从原始 PRD 起统一接管后，按门禁调度本部门（设计、REJECT_DESIGN 返工、BLOCKED / DESIGN_CHANGE 回流、NEED_DECISION 追加 DEC）时加载。
 ---
 

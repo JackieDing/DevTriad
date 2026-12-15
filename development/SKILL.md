@@ -1,5 +1,7 @@
 ---
 name: rd-development
+disable-model-invocation: true
+user-invocable: false
 description: 研发中心-开发部。基于需求设计部的 design.md 完成实现，产出含变更清单、AC 对照、自测证据、假设与偏离、缺陷根因的 dev-report.md。改前跑基线、分批实现分批自测、改后真跑自测含反例。设计缺口走 design-gaps.md 回流，无法决策的点走 decisions-needed.md + NEED_DECISION 回执。本技能非入口：由编排 agent（rd-orchestrator）按门禁调度本部门（设计 READY 后实现、REJECT_DEV 返工、DESIGN_CHANGE 改完后继续）时加载。
 ---
 
