@@ -4,10 +4,17 @@
 
 **唯一入口**：PRD 一进来，第一个被加载的必须是 `orchestrator/SKILL.md`，不是任何部门。什么时候进入设计、什么时候进入开发、测试、评审，都由编排 agent 按门禁裁决。四个部门的 SKILL 只由编排方按路径加载后派给 subagent，不能作为用户入口。**用户绕过编排直接让某个部门开工（比如直接贴 PRD 说"设计一下"）就是绕过入口**——实际发生过一次：设计部和开发部在同一个会话里做完，测试部、评审部、编排 agent 从头到尾没启动（`rd-orchestrator` 在会话里出现 0 次）。
 
+**快速开始**：加载 `rd-orchestrator`（或读 `orchestrator/SKILL.md`）→ 给它 PRD 路径 + 仓库路径。就这一步，剩下的由它调度。
+
+## 0. 入口路由（AGENTS.md）
+
+仓库根有 `AGENTS.md`：收到原始 PRD 时先读 `orchestrator/SKILL.md`，不要直接加载部门 SKILL 开工；部门只由编排 agent 用 `subagent` 派发。DSH 会把工作区 `AGENTS.md` 注入到上下文，作为技能没注册时的兜底入口。
+
 ## 1. 目录与产物
 
 ```
 <repo>/.rd/<slug>/
+├── pipeline-state.json      # 编排 agent 状态：slug/repo/轮次计数/回执日志（每条含 dispatcher: subagent:<名字>）
 ├── 01-prd/
 │   └── prd.md              # 输入：原始 PRD 快照。设计部读取时复制到这里并记指纹，后续所有部门只读这份快照
 ├── 02-design/
@@ -47,26 +54,31 @@
 ## 3. 主流程与门禁
 
 ```
-PRD
- │
- ▼
-[需求设计部] ── 一次性提问（人答）──► status READY
- │     │                                │
- │     │ status HOLD                    ▼
- │     ▼                           [开发部] ──status DONE──► [测试部]
- │   人裁决                            │ status BLOCKED           │ REJECT_DEV
- ▼                                     ▼                         ▼
-回流设计部                         回流设计部                回流开发部
-                                       │ status NEED_DECISION      │ REJECT_DESIGN
-                                       ▼                         ▼
-                                   人裁决（一次性答）         回流设计部
-                                                                   │ ACCEPT
-                                                                   ▼
-                                                              [评审部] ──APPROVE──► 交付
-                                                                   │ REJECT_QA
-                                                                   ▼
-                                                              回流测试部
+PRD ──► [编排 agent]（唯一入口；每个节点由它用 subagent 派发）
+            │  入口检查：PRD 可读 / 仓库路径 / slug；建 .rd/<slug>/ 与 pipeline-state.json
+            ▼
+      [需求设计部]（subagent）
+            │  HOLD ──► 人裁决 ──► 回设计部续做
+            │  READY（Gate 1 通过）
+            ▼
+      [开发部]（subagent）
+            │  BLOCKED / DESIGN_CHANGE ──► 回设计部
+            │  NEED_DECISION ──► 人裁决 ──► 追加 DEC ──► 回开发部
+            │  DONE（Gate 2 通过）
+            ▼
+      [测试部]（subagent）
+            │  REJECT_DEV ──► 回开发部
+            │  REJECT_DESIGN ──► 回设计部
+            │  ACCEPT（Gate 3 通过）
+            ▼
+      [评审部]（subagent）
+            │  REJECT_QA ──► 回测试部
+            │  APPROVE（Gate 4 通过）
+            ▼
+         交付（编排 agent 生成 99-delivery/delivery-note.md）
 ```
+
+说明：所有方括号节点都是编排 agent 通过 `subagent` 派发的独立子代理，不是主对话直接执行；用户只与编排 agent 对话。
 
 四道门禁，全自动可判：
 
@@ -198,6 +210,7 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 - **编排 agent 不许在自己的上下文里加载部门 SKILL 自己干活**。同一上下文里顺序加载四个部门 SKILL = 没隔离（上次 `e98a1f21` 就是这样：一个会话 66 轮 1488 步，subagent 字段为空、没派生过任何子会话，设计开发和"验收"全在同一上下文里——所以测试部根本没有独立性可言）。
 - 判断标准：**这一步的产物是谁写的？** 必须是 subagent 写的。编排方唯一允许自己写的是 `pipeline-state.json` 和 `99-delivery/delivery-note.md`。
 - 没有 subagent 回执 = 没调度过，重新派发；不自己补写回执。
+- **每次调度必须在 `pipeline-state.json` 的 log 里记 `dispatcher: "subagent:<名字>"`**，没有这个字段的调度不算数。**当前环境没有 `subagent` 工具 → 停下告诉用户，不启动流水线**，不许退化成同上下文自己干。
 
 ### 跑流水线（从原始 PRD 起就是编排 agent）
 
@@ -231,4 +244,6 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 
 ### 挂成技能
 
-把 `E:\Agent\develop-dep` 加进 DSH 的 `customSkillDirs`，或把各目录拷到技能根下。**入口只有 `/rd-orchestrator`**：它负责加载并派发其余四个部门 SKILL，部门 SKILL 不作为用户入口。用户贴原始 PRD 时，应加载的是 `rd-orchestrator`。
+**当前状态：`rd-*` 尚未注册到 DSH 的 `customSkillDirs`**（preset 的技能目录里只有 `react-best-practices`）。在注册之前，入口靠两条兜底：仓库根 `AGENTS.md` 指向 `orchestrator/SKILL.md`；以及按文件路径直接读 `orchestrator/SKILL.md`。
+
+注册方式：把 `E:\Agent\develop-dep` 加进 `customSkillDirs`，或把五个 skill 目录拷到技能根下（`orchestrator/`、`requirement-design/`、`development/`、`qa/`、`review/`）。注册后**入口只有 `/rd-orchestrator`**：它负责加载并派发其余四个部门 SKILL，部门 SKILL 不作为用户入口。用户贴原始 PRD 时，应加载的是 `rd-orchestrator`。
