@@ -14,7 +14,7 @@
 
 ```
 <repo>/.rd/<slug>/
-├── pipeline-state.json      # 编排 agent 状态：slug/repo/轮次计数/回执日志（每条含 dispatcher: subagent:<名字>）
+├── pipeline-state.json      # 编排状态：slug/repo/rulesVersion/status(RUNNING|PAUSED|DONE|ABORTED)/round/log（每条含 dispatcher、generatedAt、receipt）
 ├── 01-prd/
 │   └── prd.md              # 输入：原始 PRD 快照。设计部读取时复制到这里并记指纹，后续所有部门只读这份快照
 ├── 02-design/
@@ -89,9 +89,15 @@ PRD ──► [编排 agent]（唯一入口；每个节点由它用 subagent 派
 
 任一不满足即卡住，不靠人肉口头判断。`status=NEED_DECISION` 不是门禁失败，是等待人工输入的暂停态。
 
+### 收尾、中断与审计
+
+- **Gate 4 通过之前不算完成**。只有 `99-delivery/delivery-note.md` 存在且 `pipeline-state.json` 的 `status=DONE` 才算走完流水线。用户中途结束时写 `status=ABORTED`，并记 `abortedAtStage` 和 `missingStages`（如 `["qa","review","delivery"]`）。
+- **怎么判断一次运行是否走了完整流水线**：看 `.rd/<slug>/` 里有没有 `pipeline-state.json`、`04-qa/verification-report.md`、`04-qa/defects.json`、`05-review/review.json`、`99-delivery/delivery-note.md`——缺一个就是没走完（或用 `pipeline-state.json` 的 `status` 和 `log` 的 stage 记录核对）。
+- **旧产物不可续用**：`.rd/<slug>/` 有产物但没有 `pipeline-state.json`，或 `rulesVersion` 不是当前规则版本 → 视为旧流程产物，新开 slug 重跑，不要接着做（上次 `e98a1f21` 的 `.rd/leaf-similarity-stack` 就是这类：没有 `pipeline-state.json`、没有 QA/评审/交付，产物停在旧规则版）。
+
 ### 交付说明的生成
 
-Gate 4 通过后由**编排方**汇总生成 `99-delivery/delivery-note.md`，输入固定为五处：`design.md` 第 5 章（AS + DEC）、`design.md` A12（上线与回滚策略，第 5 节的来源）、`dev-report.md` 第 4 节（假设与偏离）、`verification-report.md` 第 5/7/8 节（未验证项、环境数据、假设核验）、`review.json`。
+Gate 4 通过后，**先核对验证链是否完整**：`04-qa/verification-report.md`、`04-qa/defects.json`、`05-review/review.json` 必须都存在，且 `pipeline-state.json` 的 log 里有 qa 和 review 的调度记录。**缺任何一项不得生成交付说明**，如实告诉用户缺什么。完整后由**编排方**汇总生成 `99-delivery/delivery-note.md`，输入固定为五处：`design.md` 第 5 章（AS + DEC）、`design.md` A12（上线与回滚策略，第 5 节的来源）、`dev-report.md` 第 4 节（假设与偏离）、`verification-report.md` 第 5/7/8 节（未验证项、环境数据、假设核验）、`review.json`；第 3 节必须写入验证链证据路径。生成后把 pipeline-state.json 的 status 置为 DONE。
 
 评审部只读不写、测试部的产出里也没有这一项，所以**手动串流程时必须由主 agent 承担这一步，不得跳过**——它是「假设确认」和「上线决定」这两个人工介入点的唯一载体，缺了它那两处人工介入就直接消失。
 
@@ -121,6 +127,8 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 | 交付 | `delivery-note.md` | 模板见 `references/delivery-note-template.md` |
 
 编号是跨阶段的共享坐标，**一经产出不得改动**，重做只能新增版本或新增编号。DEC 条目（用户决策）同样不得改动。
+
+**回执新鲜度**：每次调度编排方记下 `dispatchStart`；回执必须带 `generatedAt`，且不得早于 `dispatchStart`。回执没有 `generatedAt` 或时间早于调度开始 → 视为旧回执，打回该部门按当前状态重出产物，不用旧产物过门（防止上一轮的交付说明/报告被当成本轮结果）。
 
 ## 5. 提问规则（所有 agent 共用）
 

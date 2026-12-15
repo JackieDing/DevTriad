@@ -23,6 +23,15 @@
 - AC 通过：x / y（未验证 z 条，见下；沿用上轮 w 条）
 - 高风险项实测：R-xx、R-xx 均通过 / 未通过
 
+**验证链（缺任何一项不得生成本说明）**：
+
+| 证据 | 路径 | 状态 |
+|---|---|---|
+| 测试报告 | `04-qa/verification-report.md` | 存在 |
+| 缺陷单 | `04-qa/defects.json` | 存在 |
+| 评审回执 | `05-review/review.json` | 存在（verdict=APPROVE） |
+| 流水线状态 | `pipeline-state.json`（status=DONE，含 qa/review 调度记录） | 存在 |
+
 | 未验证 AC | 原因 | 谁在什么环境补验 |
 |---|---|---|
 |  |  |  |

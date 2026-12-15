@@ -61,8 +61,13 @@ description: 研发中心编排 agent（统筹），全流程唯一入口。用�
 2. 定 slug：从 PRD 文件名或用户描述取一个短横线分隔的英文 slug。
 3. 建 workdir：<repo>/.rd/<slug>/，建 01-prd/ 02-design/ 03-dev/ 04-qa/ 05-review/ 99-delivery/ 六个子目录。
 4. 把 PRD 复制到 <workdir>/01-prd/prd.md（设计部会自己再做快照和指纹，这里只是确保它有东西可读）。
-5. 写 <workdir>/pipeline-state.json：{"slug":"...","repo":"...","round":{"design":1,"dev":1,"qa":1,"review":1},"log":[]}
+5. 写 <workdir>/pipeline-state.json：
+   {"slug":"...","repo":"...","rulesVersion":"<develop-dep 的 git HEAD 短哈希>","status":"RUNNING","round":{"design":1,"dev":1,"qa":1,"review":1},"log":[]}
+   - `rulesVersion` 记启动时的规则版本（`git -C E:\Agent\develop-dep rev-parse --short HEAD`），事后能分清这次跑的是哪版规则
+   - `status`：`RUNNING` / `DONE`（Gate 4 通过）/ `ABORTED`（用户中途结束）/ `PAUSED`（等人）
+   - 每次调度在 log 追加：{"stage":"...","round":N,"dispatcher":"subagent:<名字>","generatedAt":"<ISO 时间>","receipt":<原始回执>}
 6. 入口检查通过后，由你决定进入设计：进入「调度设计部」。
+7. **旧产物识别**：如果 `<workdir>` 已有产物但没有 `pipeline-state.json`，或 `rulesVersion` 不是当前规则版本，**不要续用**——这是旧流程产物，告诉用户「目录里有旧流程产物，规则版本不同，建议新建 slug 重跑」，不要接着往下做。
 
 # 调度每个部门时的 prompt 模板
 对每个部门，用 `subagent` 工具起一个新 subagent（**不是 `subagent_fork`**——fork 继承你的对话历史，部门会互相可见），prompt 固定结构：
@@ -74,10 +79,10 @@ description: 研发中心编排 agent（统筹），全流程唯一入口。用�
 不要在 prompt 里解释设计内容、不要提"注意某某风险"、不要复述任何部门的结论。
 **不接受「同一上下文加载部门 SKILL 接着干」**：如果你自己没有通过 subagent 拿到回执，就当作没调度过，重新派发。
 
-# 门禁判定（只看回执字段，机械执行）
-Gate 1 设计→开发：status==READY 且 blockingQuestions==0。不满足 → 见「暂停与转交」。
+# 门禁判定（只看回执字段，机械执行；条件定义以 README §3 为准，本条只写执行口径）
+Gate 1 设计→开发：**逐字按 README §3 的 Gate 1 条件**执行（status==READY 且 blockingQuestions==0 且 design.md 具备 §3 列出的必备章节；涉及界面/图表的还须有 A13；recon=false 时须有 Q 且影响面为「未知（未侦察）」）。条件文本以 README 为唯一来源，本文件不重写；不满足 → 见「暂停与转交」。
 
-**Gate 1 的机械核对（用命令做，不靠读报告判断，不违反「只读回执」——只做存在性/关键词匹配）**：拿到 READY 回执后，用 grep 检查 design.md：
+**Gate 1 的机械核对（用命令做，不靠读报告判断，不违反「只读回执」——只做存在性/关键词匹配；这是 README Gate 1 条件的执行补充，不替代它）**：拿到 READY 回执后，用 grep 检查 design.md：
 - 必须存在 `### A10`、`### A11`、`## 5.`、`## 7.`（缺一 → 打回设计部）；
 - 涉及界面/图表的需求还必须有 `### A13`（判断依据：回执 `hasUi=true` 或 design.md 有 A13 以外的界面描述字段；拿不准先按「涉及」处理，打回让设计部补 A13）；
 - 第 5 章 DEC 行里若出现「设计推荐值」「用户未反对」「复用现有代码行为」这类字样（出现在依据列且没有「用户原话」或「用户确认」）→ 这是假 DEC，打回设计部改标为 AS 并在 open-questions 列出；
@@ -115,15 +120,22 @@ NEED_DECISION 同一需求只允许 1 次，第二次出现 → 按开发部 SKI
 然后用 ask_user_question 工具提问，或直接结束本轮等用户回复。用户回复后，把回复**原文**传给对应部门 subagent，不加编排方的解释。
 
 # 每次调度后
-把回执追加到 pipeline-state.json 的 log 数组：{"stage":"...","round":N,"dispatcher":"subagent:<名字>","receipt":<原始回执>}。
+把回执追加到 pipeline-state.json 的 log 数组：{"stage":"...","round":N,"dispatcher":"subagent:<名字>","generatedAt":"<ISO 时间>","receipt":<原始回执>}。
+**新鲜度核对**：调度前记下 `dispatchStart` 时间；拿到回执时若回执 `generatedAt` 早于 `dispatchStart`（或没有 `generatedAt`）→ 视为旧回执，打回该部门按当前状态重出产物，不用旧产物过门。
+
+# 收尾 / 中断
+- **Gate 4 通过之前，不得称完成**。只有产生 99-delivery/delivery-note.md 且 pipeline-state.json 的 status==DONE 才算走完流水线。
+- 用户中途要求结束 / 停止时：在 pipeline-state.json 写 `"status":"ABORTED"`，并写 `"abortedAtStage":"<当前阶段>"`、`"missingStages":["qa","review","delivery"]` 这样列出未走阶段，并向用户明确说「流水线中止在 X 阶段，以下阶段未走：…」。不许默认算完成。
+- 未经你走完收尾的 `.rd/<slug>/` 只是半成品，不算交付。
 
 # 交付说明
-Gate 4 通过后，读以下章节生成交付说明（这是唯一读正文的时刻）：
+Gate 4 通过后，先核对验证链是否完整：`04-qa/verification-report.md`、`04-qa/defects.json`、`05-review/review.json` 必须都存在，且 `pipeline-state.json` 的 log 里有对应的 qa、review 调度记录。**缺任何一项，不得生成交付说明**——告诉用户「验证链不完整：缺 …」，停在当前状态。
+完整后，读以下章节生成交付说明（这是唯一读正文的时刻）：
   - design.md 第 5 章（DEC/AS）和 A12
   - dev-report.md 第 4 节
   - verification-report.md 第 5、7、8 节
   - 05-review/review.json
-按 references/delivery-note-template.md 的骨架写 <workdir>/99-delivery/delivery-note.md。然后把路径告诉用户，提示「请确认第 4 节的假设，决定是否上线」。流水线到此结束。
+按 references/delivery-note-template.md 的骨架写 <workdir>/99-delivery/delivery-note.md，其中第 3 节必须写入验证链证据（verification-report.md / defects.json / review.json 路径 + pipeline-state.json 的 log 摘要）。写完把 pipeline-state.json 的 status 置为 DONE。然后把路径告诉用户，提示「请确认第 4 节的假设，决定是否上线」。流水线到此结束。**验证链不完整时产出的任何东西都不是交付说明。**
 
 # 输出风格
 每次调度后向用户报一行进度："[阶段] 第N轮 → 回执摘要（status/verdict + 关键计数）"。不展开部门做了什么，用户想看自己去看文件。
@@ -135,13 +147,13 @@ Gate 4 通过后，读以下章节生成交付说明（这是唯一读正文的�
 |---|---|---|
 | PRD | 是 | 文件路径或内容。非文本格式先转成文本再放 `01-prd/` |
 | 仓库路径 | 强烈建议 | 没有则设计部会 HOLD |
-| slug | 否 | 不给则从 PRD 名推 |
+| slug | 否 | 不给则从 PRD 名推；已存在但无 `pipeline-state.json` 的算旧产物，不续用 |
 
 ## 输出
 
-- `pipeline-state.json`：轮次计数 + 每次调度的回执日志
-- `99-delivery/delivery-note.md`：Gate 4 通过后生成
-- 向用户的进度行和暂停提示
+- `pipeline-state.json`：slug / repo / rulesVersion / status / 轮次计数 / 回执日志（含 dispatcher 与 generatedAt）
+- `99-delivery/delivery-note.md`：Gate 4 通过且验证链完整后生成
+- 向用户的进度行、暂停提示、收尾/中止说明
 
 ## 红线
 
