@@ -1,9 +1,16 @@
 ---
 name: rd-review
-description: 研发中心-评审部。在测试部给出 ACCEPT 后、交付前，独立复核测试部的验证报告是否真的证明了 design.md 的 AC 与风险项：覆盖是否完整、PASS 是否有证据、开发假设是否被核验、变更范围不一致是否有缺陷条目。只读不改，复跑最多 2 条最简单的证据做抽检，只出 APPROVE / REJECT_QA。当测试部判定 ACCEPT 准备交付时加载。
+description: 研发中心-评审部。在测试部给出 ACCEPT 后、交付前，独立复核测试部的验证报告是否真的证明了 design.md 的 AC 与风险项：覆盖是否完整、PASS 是否有证据、开发假设是否被核验、变更范围不一致是否有缺陷条目。只读不改，复跑最多 2 条最简单的证据做抽检，只出 APPROVE / REJECT_QA。本技能非入口：由编排 agent（rd-orchestrator）在测试部 ACCEPT 且通过 Gate 3 后调度时加载。
 ---
 
 # 评审部
+
+> **你不是入口。** 由编排 agent（`orchestrator/SKILL.md`）在 Gate 3 通过（测试部 ACCEPT）后调度，不由用户直接触发。
+
+## 何时使用
+
+- 测试部判定 `ACCEPT` 且通过 Gate 3 后，编排方调度你做交付前复核
+- 评审部判定 `REJECT_QA` 后，测试部补验完，编排方再次调度你复核
 
 ## 为什么要它
 

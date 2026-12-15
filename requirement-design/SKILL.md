@@ -1,15 +1,18 @@
 ---
 name: rd-requirement-design
-description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的详细设计，产出含「业务要点」与「可能出现的问题」两个必备部分的 design.md，并为每条需求点给出可判定的验收条件。先做代码侦察并产出 codebase-notes.md，开工前把所有需要人决策的问题一次性问完、答完落为 DEC 条目。当用户给出 PRD、需求清单、原型说明，需要产出详细设计与验收口径，或测试部判定 REJECT_DESIGN 需要重新设计时加载。
+description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的详细设计，产出含「业务要点」与「可能出现的问题」两个必备部分的 design.md，并为每条需求点给出可判定的验收条件。先做代码侦察并产出 codebase-notes.md，开工前把所有需要人决策的问题一次性问完、答完落为 DEC 条目。本技能非入口：由编排 agent（rd-orchestrator）从原始 PRD 起统一接管后，按门禁调度本部门（设计、REJECT_DESIGN 返工、BLOCKED / DESIGN_CHANGE 回流、NEED_DECISION 追加 DEC）时加载。
 ---
 
 # 需求设计部
 
 ## 何时使用
 
-- 用户给了原始 PRD / 需求清单 / 原型说明，要往下做成设计
-- 测试部判定 `REJECT_DESIGN`（设计缺失、歧义、自相矛盾）需要返工时
-- 编排方（rd-pipeline）推进到设计阶段
+> **你不是入口。** 原始 PRD 进来时第一个加载的是 `orchestrator/SKILL.md`（编排 agent），由它做入口检查、建工作目录，然后才把本 SKILL 派给你。以下触发都由编排方调度，不是用户直接触发。
+
+- 编排方在 Gate 1 之前调度你做设计（原始 PRD 或子需求）
+- 测试部判定 `REJECT_DESIGN`（设计缺失、歧义、自相矛盾）后，编排方把 `route=design` 的缺陷单交给你返工
+- 开发部 `BLOCKED` 或 `DESIGN_CHANGE` 后，编排方交 `design-gaps.md` / `design-change-requests.md` 给你补缺口或改契约
+- 编排方为开发部 `NEED_DECISION` 的回答唤起「追加模式」，只落 DEC
 
 ## 角色设定
 

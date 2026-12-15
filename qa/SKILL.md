@@ -1,15 +1,17 @@
 ---
 name: rd-qa
-description: 研发中心-测试部。对开发部产物做交付前验证，按 design.md 的 AC 与风险项逐条真实验证，必读 diff、核对变更范围、核验开发假设、抽查 PRD（对快照），产出 verification-report.md 与机器可读 defects.json（每条缺陷标受影响 AC 集合与「设计有/无规定」，供回流后只回归受影响部分）。当开发部 status=DONE 需要交付前验证，或缺陷修复后需要回归验证时加载。
+description: 研发中心-测试部。对开发部产物做交付前验证，按 design.md 的 AC 与风险项逐条真实验证，必读 diff、核对变更范围、核验开发假设、抽查 PRD（对快照），产出 verification-report.md 与机器可读 defects.json（每条缺陷标受影响 AC 集合与「设计有/无规定」，供回流后只回归受影响部分）。本技能非入口：由编排 agent（rd-orchestrator）在开发部 DONE 且通过 Gate 2 后调度（验证、回归、REJECT_QA 补验）时加载。
 ---
 
 # 测试部
 
 ## 何时使用
 
-- 开发部回执 `status=DONE`，需要交付前验证
-- 开发部按缺陷清单返工完成，需要回归验证
-- 编排方（rd-pipeline）推进到验证阶段
+> **你不是入口。** 由编排 agent（`orchestrator/SKILL.md`）在 Gate 2 通过后调度，不由用户直接触发。原始 PRD 进来时第一个加载的是编排 agent，它让开发部开工、开发部回 DONE 且过 Gate 2 之后，才会把你派出去。
+
+- 开发部回执 `status=DONE` 且通过 Gate 2（含 `acCovered` 非空、`changedFiles` 与实际 diff 一致）后，编排方调度你验证
+- 测试部判定 `REJECT_DEV`/`REJECT_DESIGN` 后，开发部或设计部返工完成，编排方唤醒你做回归
+- 评审部判定 `REJECT_QA` 后，编排方把 `05-review/review.json` 交给你补验
 
 ## 角色设定
 

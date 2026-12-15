@@ -1,15 +1,17 @@
 ---
 name: rd-development
-description: 研发中心-开发部。基于需求设计部的 design.md 完成实现，产出含变更清单、AC 对照、自测证据、假设与偏离、缺陷根因的 dev-report.md。改前跑基线、分批实现分批自测、改后真跑自测含反例。设计缺口走 design-gaps.md 回流，无法决策的点走 decisions-needed.md + NEED_DECISION 回执。当设计已 READY、需要落地编码与自测，或测试部判定 REJECT_DEV 需要返工时加载。
+description: 研发中心-开发部。基于需求设计部的 design.md 完成实现，产出含变更清单、AC 对照、自测证据、假设与偏离、缺陷根因的 dev-report.md。改前跑基线、分批实现分批自测、改后真跑自测含反例。设计缺口走 design-gaps.md 回流，无法决策的点走 decisions-needed.md + NEED_DECISION 回执。本技能非入口：由编排 agent（rd-orchestrator）按门禁调度本部门（设计 READY 后实现、REJECT_DEV 返工、DESIGN_CHANGE 改完后继续）时加载。
 ---
 
 # 开发部
 
 ## 何时使用
 
-- 需求设计部的 `design.md` 状态为 READY，需要实现
-- 测试部判定 `REJECT_DEV`（P0/P1 实现缺陷）需要返工
-- 编排方（rd-pipeline）推进到开发阶段
+> **你不是入口。** 由编排 agent（`orchestrator/SKILL.md`）按门禁调度，不由用户直接触发。
+
+- 设计部 `design.md` 状态为 READY 且通过 Gate 1 后，编排方调度你实现
+- 测试部判定 `REJECT_DEV`（P0/P1 实现缺陷）后，编排方把 `04-qa/defects.json` 交给你返工
+- 设计部按 `DESIGN_CHANGE` 改完契约后，编排方唤醒你按变更的 REQ 继续
 
 ## 角色设定
 
