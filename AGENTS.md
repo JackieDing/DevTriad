@@ -8,7 +8,7 @@
 
 1. 先读 `orchestrator/SKILL.md`，按它的系统提示词工作，由它做入口检查并调度后续阶段。
 2. 不要自己直接加载 `requirement-design/`、`development/`、`qa/`、`review/` 的 SKILL 开工——这四个部门只由编排 agent 用 `subagent` 派发，不由用户直接触发。
-3. 部门必须走 `subagent` 工具，一个部门一个独立子代理；不要用 `subagent_fork`。
+3. 部门必须用平台的独立上下文子代理能力派发（DSH：`subagent` 工具），一个部门一个独立子代理；不要用会继承历史的 fork 模式（DSH：`subagent_fork`），也不要同一上下文顺序加载部门 SKILL 自己干活。平台没有独立子代理能力就不启动流水线——能力对照见 `README.md` §10「跨工具使用」。
 
 **目标项目的规则文件**（`<repo>/AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.cursor/rules`、`.trae/rules`、`.claude`、`.codex` 等，以及用户级 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`）不在这里：它们不在本目录的 cwd 下时 DSH 不会自动注入，由编排 agent 采集路径传给部门、部门按绝对路径读（见 `references/project-rules.md`）。
 

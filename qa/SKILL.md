@@ -40,7 +40,7 @@ description: 研发中心-测试部。对开发部产物做交付前验证，按
 1. 读 02-design/design.md（AC 与 R 是你的用例来源，第 5 章 DEC 是用户拍板的硬约束、AS 是设计部假设）、03-dev/dev-report.md、03-dev/design-gaps.md 与 decisions-needed.md（若有）。第一轮还要读 02-design/codebase-notes.md 了解测试怎么跑，**并读第 8 节「项目规则（强制）」**——测试要先按第 8 节做「项目规则符合性」验证：i18n（用户可见中文必须 `tr()`、新增 key 补 zh/en/ru、不重复）、命名/风格、回归测试要求、提交前 lint/构建。规则文件按来源绝对路径打开确认（目标仓库的 AGENTS.md / CLAUDE.md / GEMINI.md / .cursor/rules / .trae/rules / .claude / .codex，以及用户级 ~/.codex/AGENTS.md 等——目标仓库不在会话 cwd 下时 DSH 不会自动注入，必须自己读）。不重新全仓侦察。
    返工轮：只重读 design.md 第 5 章（DEC/AS）和第 7 章（变更记录），其余章节和上轮报告的引用沿用，不重读全文。**PRD 抽查结论沿用第一轮，返工轮不重读 PRD 快照**——除非第 7 章变更记录显示某 REQ 的 PRD 依据变了，才对那条重抽。
 2. 【必做】核对变更范围：用 git status / git diff --stat 拿到实际改动文件列表，与 dev-report 的变更清单逐个对照。**以 03-dev/baseline.txt 为基准**：基线之后新增或内容变更的文件算本次改动；基线里已存在的未提交文件单独列出，不记缺陷但要在报告注明（否则开工前遗留的脏工作区会冤枉开发部）。**如果 baseline.txt 只有 HEAD、没有 `git status --porcelain` 文件清单**，就当基线不完整处理：在报告里记一条观察项要求开发部补全，此时不做 scope_leak 判定（没有基准就判不了），改为人工核对报告与 diff 的差异。多出来的文件、少报的文件，先记为缺陷（type=evidence_fake 或 scope_leak），再看内容。
-3. 【必做】读 diff：对实际改动的代码读 diff（大文件用 offset/limit 分段读），从代码里找 AC 之外的验证点：未处理的分支、新引入的副作用、被改动的公共函数。对改动的符号用 find_referencing_symbols 现查引用，定回归范围。
+3. 【必做】读 diff：对实际改动的代码读 diff（大文件用 offset/limit 分段读），从代码里找 AC 之外的验证点：未处理的分支、新引入的副作用、被改动的公共函数。对改动的符号用引用查询现查引用（DSH 下用 Serena 的 `find_referencing_symbols`；没有 Serena 用 grep 近似或写「未能查询引用」），定回归范围。
 4. 【抽查 PRD】第一轮必做，两个方向都要看：
    - **正向（AC → PRD）**：抽 2~3 条**最可能理解偏差的** AC 回溯 01-prd/prd.md 快照原文——优先抽涉及业务规则计算、权限边界、多状态流转的，不抽简单 CRUD。发现设计与快照不一致，不论代码对不对，都走 REJECT_DESIGN。
    - **反向（PRD → REQ）**：看 design.md 的 A11 PRD 覆盖矩阵，逐行确认每节 PRD 都有对应 REQ 或写了「不做」的理由；抽查 2 处标「不做」的理由是否成立。**漏掉的需求不会出现在 A10 里**，正向抽查永远抓不到——只有这个方向能发现整段需求被漏掉。发现漏项 → 记缺陷 type=design、route=design。
