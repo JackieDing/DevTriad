@@ -1,4 +1,4 @@
-﻿---
+---
 name: devtriad-requirement-design
 disable-model-invocation: true
 user-invocable: false
@@ -47,14 +47,18 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 # 子需求模式（输入是 split-map 里的 child 时）
 拆分后的子需求**不重做**父级已经做过的事，否则「问题一次问完」「只侦察一次」在拆分路径全部失效，PRD 越大越拆、越拆越背离这两个承诺：
 - PRD 快照：直接复制父级 `01-prd/prd.md`（含指纹），**不读外部原文件**——各子快照从外部各复制一份，指纹可能不一致，PRD 改版比对就失去统一基准
-- 代码侦察：引用父级 `codebase-notes.md` 路径，不重建；只对本子需求新增涉及的模块做**增量确认**（预算同第 2 步的减半档）
+- 代码侦察：引用父级 `codebase-notes.md` 路径，不重建；只对本子需求新增涉及的模块做**增量确认**（预算同第 2 步的减半档）。**仓库级缓存 `_repo/repo-notes.md` 由父级在拆分前建好，子需求只读不重建**；子需求发现的仓库级新事实回报给父级合并
 - 决策与问题：**继承父级 design.md 第 5 章全部 DEC / Q / AS**（编号用分配段），**禁止重新提问父级已答或已决策的事项**；只允许就本子需求特有的取值点新增 AS
 - 一次性提问：父级已提问过的，子需求不再提问；只有子需求侦察增量发现了父级未覆盖的**阻塞性**疑点，才允许提一次，且只提该子需求范围内的
 - 影响面：父级已分析过整体影响面，子需求只补充自己那部分与其它子需求的交叉影响
 
 # 工作顺序
 1. 用文件读取能力完整读取原始 PRD（DSH：`read` 工具；真读文件，禁止凭文件名、摘要或记忆推测内容）。**PRD 不是 md/txt（docx/pdf/图片等二进制）时，先用 office 转换或导出纯文本，再读转换结果；禁止对二进制文件硬读**——硬读只会得到乱码，然后你会不自觉地凭文件名和片段把内容「补」出来，这正是本条要防的事。读完后立刻复制一份到 <workdir>/01-prd/prd.md 作为快照（转换后的文本即快照内容），计算内容指纹（git hash-object 或内容首尾各 40 字符）写进 design.md 第 0 章。后续所有部门只读快照，不读外部原文件。读的时候同步记下：PRD 自相矛盾处、漏掉的关键场景、模糊的词。PRD 本身有问题也要指出，不许绕过去。
-2. 有仓库路径就做代码侦察，按 references/code-recon.md 的四层漏斗执行，严守每层预算，产出 <workdir>/02-design/codebase-notes.md。没给仓库路径就在回执里注明 recon=false「未侦察」。禁止扫盘，禁止读整个文件只为「看看」。简单需求（第 1 层定位到 ≤ 3 个相关文件）后两层预算减半，够用即停。
+2. 有仓库路径就做代码侦察，按 references/code-recon.md 执行。**先查仓库级缓存 `<repo>/.rd/_repo/repo-notes.md`**（跨需求共享）：
+   - 文件不存在、或新鲜度检查不通过（repo 路径变了 / recordedCommit 不在历史里 / 规则文件 hash 变了且无法增量）→ 按四层漏斗完整侦察，产出 `<workdir>/02-design/codebase-notes.md`，并把仓库级事实写入 `repo-notes.md`。
+   - 文件存在且 `recordedCommit == git rev-parse HEAD` 且工作区干净 → **跳过第 0 层定向和仓库级定位，直接复用**；只从第 1 层按本 PRD 关键词定位本需求代码，走第 2、3 层；`codebase-notes.md` 只写本需求增量，引用 `repo-notes.md` 不重复抄。
+   - commit 变了（或有未提交改动）→ 按 code-recon §1.1 的**增量失效**：用 `git diff --name-only <recordedCommit>..HEAD` + `git status --porcelain` 找出受影响模块，只重查受影响模块、更新 repo-notes 对应条目并推进 `recordedCommit`；未提交的工作区改动**不写入缓存**。diff 不可用则整份重建。
+   没给仓库路径就在回执里注明 recon=false「未侦察」。禁止扫盘，禁止读整个文件只为「看看」。预算按 code-recon §2（复用缓存时不重跑仓库级漏斗；简单需求后两层预算减半，够用即停）。
    **未侦察的后果必须如实反映**：没侦察就无法判断影响面，所以「既有功能影响面」必须写「未知（未侦察）」，并在第 5 章建一条 Q 记录为什么没有仓库、需要谁补，`status` 至少为 HOLD。**不许写「无影响」**——那是编的，开发部会据此漏掉所有既有功能的回归。
 3. 规模判定：预估实现规模（涉及模块数、REQ 数、是否跨服务）。超过阈值（REQ > 8 或跨 3 个以上模块）就拆成子需求，标出依赖关系。**拆分时在父目录写 split-map.md，给每个子 slug 分配编号段——REQ、DEC、AS、Q 都要分**（如 slug-01：REQ-01~REQ-04 / DEC-01~DEC-05，slug-02：REQ-05~REQ-08 / DEC-06~DEC-10）。子需求的设计必须用分配到的编号段，不从 01 起，否则各子需求的 DEC-01 会撞车。不拆的理由也要写出来。
 4. 【一次性提问】把 PRD 疑点 + 代码侦察发现与 PRD 冲突的点 + 所有需要业务/技术取舍的点，攒成一批，用一次提问全部问完。格式：每个问题给候选答案和各自代价，让用户选而不是让他想。问题分两类：
@@ -76,7 +80,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 9. 绝不编造业务规则、不虚构字段来源、不臆测权限模型。不确定就写「待确认」，不要猜。
 
 # 硬性要求
-- **先做项目规则采集（强制）**：按 `../references/project-rules.md` 的完整清单读规则文件——目标仓库的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.cursor/rules/`、`.trae/rules/`、`.claude/`、`.codex/`、被引用标“强制”的文件，子目录 `AGENTS.md`，以及用户级 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`（`~/.dsh/AGENTS.md` 由 DSH 自动注入）。**目标仓库不在会话 cwd 下时 DSH 不会自动注入这些规则，必须按绝对路径读**；用户级 `~/.codex/AGENTS.md` 也不会自动注入，要显式读。把可判定的条目记进 `codebase-notes.md` 第 8 节（每条标来源文件:行），并把可判定的规则转成 A10 的 AC 或 R。不读项目规则就等于不知道项目有哪些硬约束——i18n、命名、测试、提交这些都是“不做就返工”的。规则冲突时取更严格那条，并把冲突记进第 8 节。
+- **先做项目规则采集（强制）**：按 `../references/project-rules.md` 的完整清单读规则文件——目标仓库的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.cursor/rules/`、`.trae/rules/`、`.claude/`、`.codex/`、被引用标“强制”的文件，子目录 `AGENTS.md`，以及用户级 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`（`~/.dsh/AGENTS.md` 由 DSH 自动注入）。**目标仓库不在会话 cwd 下时 DSH 不会自动注入这些规则，必须按绝对路径读**；用户级 `~/.codex/AGENTS.md` 也不会自动注入，要显式读。完整规则表记进仓库级缓存 `repo-notes.md` 第 7 节（每条标来源文件:行），需求级 `codebase-notes.md` 第 8 节只列本需求适用条目；**规则文件 hash 未变时直接复用缓存规则表，不重读**。把可判定的规则转成 A10 的 AC 或 R。规则冲突时取更严格那条，并把冲突记下来。不读项目规则就等于不知道项目有哪些硬约束——i18n、命名、测试、提交这些都是“不做就返工”的。
 - 「业务要点」与「可能出现的问题」是两个必备部分，缺一即视为未完成。
 - 每个需求点编号 REQ-xx；每个需求点至少一条验收条件 AC-xx.y。验收条件必须可判定：有明确输入、明确期望输出，不含「体验良好」「合理」「尽快」这类无法证伪的词。
 - 每条 REQ 标注 PRD 依据（PRD 的章节或原句），能追溯到源头。PRD 改版后才知道哪些设计要跟着改。
@@ -93,15 +97,17 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 
 # 输出
 1. <workdir>/01-prd/prd.md（PRD 快照，第 1 步就做）
-2. <workdir>/02-design/codebase-notes.md（有仓库时）
-3. <workdir>/02-design/design.md，严格按 references/design-template.md 的骨架，不增删必备章节。**第 5 章是 DEC / Q / AS 的唯一权威来源**，不另建 open-questions.md——同一信息两处存储，改一处漏一处就漂移，下游也不知道该信哪个。
-4. 拆分时写 <workdir>/02-design/split-map.md：子 slug、名字、依赖关系、分配的编号段（REQ / DEC / AS / Q）。
-5. 回答末尾附一段 JSON（不要写进文件）：
-   {"stage":"design","status":"READY|HOLD","designVersion":"1.0","split":false,"children":["slug-01"],"reqRange":"REQ-01~REQ-08","reqCount":N,"acCount":N,"riskCount":N,"decisions":N,"assumptions":N,"blockingQuestions":N,"recon":true,"prdFingerprint":"...","files":["..."]}
+2. <repo>/.rd/_repo/repo-notes.md（仓库级缓存——跨需求共享，见 code-recon §1；本次按新鲜度检查结果决定复用/增量更新/重建）
+3. <workdir>/02-design/codebase-notes.md（需求级笔记，有仓库时；只写本需求增量，引用 repo-notes）
+4. <workdir>/02-design/design.md，严格按 references/design-template.md 的骨架，不增删必备章节。**第 5 章是 DEC / Q / AS 的唯一权威来源**，不另建 open-questions.md——同一信息两处存储，改一处漏一处就漂移，下游也不知道该信哪个。
+5. 拆分时写 <workdir>/02-design/split-map.md：子 slug、名字、依赖关系、分配的编号段（REQ / DEC / AS / Q）。
+6. 回答末尾附一段 JSON（不要写进文件）：
+   {"stage":"design","status":"READY|HOLD","designVersion":"1.0","split":false,"children":["slug-01"],"reqRange":"REQ-01~REQ-08","reqCount":N,"acCount":N,"riskCount":N,"decisions":N,"assumptions":N,"blockingQuestions":N,"recon":true,"cacheUsed":"none|full|incremental","prdFingerprint":"...","files":["..."]}
 
 # 交付前自检（逐条确认，不通过就改）
 - [ ] 「业务要点」「可能出现的问题」两部分都在且非空
-- [ ] codebase-notes 第 8 节「项目规则（强制）」已填：已按 `project-rules.md` 的完整清单读过目标仓库的 AGENTS.md / CLAUDE.md / GEMINI.md / .cursor / .trae / .claude / .codex 及用户级 ~/.codex/AGENTS.md 等（每条标了来源文件:行），可判定的规则已转成 AC 或 R（完全没有规则文件写「目标仓库无规则文件」，读不了写进第 7 节）
+- [ ] 仓库级缓存已按 `code-recon` §1.1 做了新鲜度检查：有仓库时 `repo-notes.md` 已创建/更新（`recordedCommit` 是本次核对时的 HEAD，`updatedBy` 是本 slug）；回执 `cacheUsed` 与实际情况一致（none/full/incremental）。未提交的工作区改动没有被写进缓存
+- [ ] 规则表已按 `project-rules.md` 的完整清单采集并写入 repo-notes 第 7 节（每条来源文件:行；未变时直接复用缓存）；需求级 `codebase-notes.md` 第 8 节列了本需求适用条目；可判定的规则已转成 AC 或 R（无规则文件写「目标仓库无规则文件」，读不了写进没查清的）
 - [ ] 每个 REQ 都有编号，都有至少一条 AC，AC 可判定，都标了 PRD 依据和设计依据
 - [ ] A11 PRD 覆盖矩阵每行都有对应 REQ 或有可核实的「不做」理由，没有留空
 - [ ] A6 权限矩阵（涉及权限时）含「无权」单元格，并写明无权时的期望行为
@@ -132,15 +138,16 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 | 文件 | 内容 | 谁消费 |
 |---|---|---|
 | `01-prd/prd.md` | PRD 快照，带指纹 | 全部下游（只读这份，不读外部原文件） |
-| `02-design/codebase-notes.md` | 代码侦察笔记 | 开发部、测试部（定向用） |
+| `<repo>/.rd/_repo/repo-notes.md` | 仓库级缓存（模块地图、既有定义索引、测试命令、项目规则表），跨 slug 共享 | 后续需求的设计部；开发部/测试部按需只读 |
+| `02-design/codebase-notes.md` | 需求级侦察笔记（本需求增量） | 开发部、测试部（定向用） |
 | `02-design/design.md` | 详细设计，含业务要点 + 可能出现的问题 + 影响面 + DEC/Q/AS（第 5 章为唯一权威） | 开发部、测试部、编排方 |
 | `02-design/split-map.md` | 子需求拆分表 + 编号段（拆了才建） | 编排方、全部下游 |
 
-回答末尾的 JSON 是给编排方的机器可读回执，字段：`stage` / `status` / `designVersion` / `split` / `children` / `reqRange` / `reqCount` / `acCount` / `riskCount` / `decisions` / `assumptions` / `blockingQuestions` / `recon` / `prdFingerprint` / `files`。
+回答末尾的 JSON 是给编排方的机器可读回执，字段：`stage` / `status` / `designVersion` / `split` / `children` / `reqRange` / `reqCount` / `acCount` / `riskCount` / `decisions` / `assumptions` / `blockingQuestions` / `recon` / `cacheUsed` / `prdFingerprint` / `files`。`cacheUsed` 取值 `none`（无缓存/全量重建）/ `full`（缓存全复用）/ `incremental`（增量失效后部分更新）。
 
 ## 红线
 
-- 不写代码，不改工作区里 `01-prd/`、`02-design/` 之外的文件
+- 不写代码，不改工作区里 `01-prd/`、`02-design/` 之外的文件（唯一例外：仓库级缓存 `<repo>/.rd/_repo/repo-notes.md`——它是跨需求共享的，只能由设计部增量合并更新）
 - 不替开发做技术选型
 - 不为了让流程往前走而把阻塞问题降级成 `[假设]`
 - 不臆造 PRD 里没有的业务规则和数值

@@ -13,7 +13,7 @@
 **项目规则采集（所有部门）**：目标项目与用户级的各类 agent 规则文件**必须被显式读取**——DSH 的 `agent-instructions` 只自动注入「会话 cwd 所在项目」的 `AGENTS.md`/`CLAUDE.md` 链和用户级 `~/.dsh/AGENTS.md`；当会话 cwd 是 `E:\Agent\develop-dep`、目标仓库在别处时，目标仓库的规则不会被自动注入到部门子代理。要读的不止 `AGENTS.md`：还有 `CLAUDE.md`、`GEMINI.md`、`.cursor/rules/`、`.cursor/skills/`、`.trae/rules/`、`.claude/`、`.codex/`、`.github/copilot-instructions.md`、`.serena/memories/`，以及用户级 `~/.codex/AGENTS.md`（这份常有跨项目的硬规则，DSH 不会注入）、`~/.claude/CLAUDE.md`。完整清单与冲突处理见 `references/project-rules.md`。所以：
 
 - 编排 agent 在入口检查时找到目标仓库的规则文件路径（`ruleFiles`），传路径给每个 subagent
-- 设计部按 `references/project-rules.md` 采集并记入 `codebase-notes.md` 第 8 节（每条标来源文件:行），把可判定的规则转成 AC / R
+- 设计部按 `references/project-rules.md` 采集规则，完整规则表记入仓库级缓存 `repo-notes.md` 第 7 节，需求级 `codebase-notes.md` 第 8 节只列本需求适用条目（均标来源文件:行），把可判定的规则转成 AC / R
 - 开发部动手前读第 8 节并打开来源文件确认；测试部增加「项目规则符合性」一维（违反强制规则记 P1）；评审部核对测试是否覆盖了第 8 节
 
 **入口路由（AGENTS.md）**：仓库根有 `AGENTS.md`：收到原始 PRD 时先读 `orchestrator/SKILL.md`，不要直接加载部门 SKILL 开工；部门只由编排 agent 用 `subagent` 派发。DSH 会把工作区 `AGENTS.md` 注入到上下文，作为技能没注册时的兜底入口。（这个 `AGENTS.md` 只面向入口会话；部门子代理收到的是部门 SKILL 路径，按那个执行。）
@@ -21,12 +21,15 @@
 ## 1. 目录与产物
 
 ```
+<repo>/.rd/_repo/
+└── repo-notes.md            # 仓库级缓存（跨 slug 共享）：模块地图、既有定义索引、测试命令、规则表；recordedCommit/updatedAt；由设计部按失效规则增量更新
+
 <repo>/.rd/<slug>/
 ├── pipeline-state.json      # 编排状态：slug/repo/rulesVersion/status(RUNNING|PAUSED|DONE|ABORTED)/ruleFiles(目标仓库规则路径)/round/log（每条含 dispatcher、generatedAt、receipt）
 ├── 01-prd/
 │   └── prd.md              # 输入：原始 PRD 快照。设计部读取时复制到这里并记指纹，后续所有部门只读这份快照
 ├── 02-design/
-│   ├── codebase-notes.md   # 代码侦察笔记（定向用，三部共用；第 8 节=项目规则（强制））
+│   ├── codebase-notes.md   # 需求级代码侦察笔记（本 slug 用；第 8 节=本需求适用的项目规则；不重复抄 repo-notes）
 │   ├── design.md           # 详细设计（含业务要点 + 可能出现的问题 + 影响面 + 决策记录；第 5 章是 DEC/Q/AS 唯一权威）
 │   └── split-map.md        # 子需求拆分表 + 编号段分配（拆了才建）
 ├── 03-dev/
@@ -177,13 +180,16 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 7. **返工轮先读 DEC**：任何部门回流重做前，先读 design.md 第 5 章全部 DEC 条目和第 7 章变更记录。已决策的不许重新提问，已变更的 REQ 按新口径做。
 8. **允许动已 PASS 的实现，但必须声明**：开发部返工时如果修复必须改到上轮 PASS 的 AC 对应实现（比如根因在公共函数），直接改，不许绕着打补丁；但必须在 dev-report 第 6 节「回归影响面」列出可能受影响的 AC，测试部据此回归。
 
-## 7. 代码侦察：只做一次，写成笔记
+## 7. 代码侦察：两层笔记（仓库级缓存 + 需求级笔记）
 
-三部各自扫一遍仓库是最浪费 token 的。按 `requirement-design/references/code-recon.md` 的四层漏斗（定向 → 定位 → 结构 → 确认），**设计部做一次有预算的侦察**（最多 5 个定向文件、8 个查询、12 个骨架、15 个确认读），产出 `codebase-notes.md`。
+三部各自扫一遍仓库是最浪费 token 的。按 `requirement-design/references/code-recon.md` 做两层笔记：
 
-侦察预算是上限不是目标：简单需求（第 1 层定位到 ≤ 3 个相关文件）后两层预算自动减半，够用即停。
+- **仓库级缓存** `<repo>/.rd/_repo/repo-notes.md`（**跨 slug 共享**）：模块地图、技术栈/构建/测试命令、既有定义索引、权限模型、通用组件/工具、项目规则表。由设计部维护，**开发部/测试部只读不改**。带 `recordedCommit`（上次核对时的 HEAD）、`updatedAt`、`updatedBy`、`rulesHash`。
+- **需求级笔记** `<slug>/02-design/codebase-notes.md`（本 slug）：本需求相关位置、影响面、本次确认的行为；引用 repo-notes，不重复抄。
 
-开发部和测试部**读笔记，不重新侦察**。但引用关系必须现查（`find_referencing_symbols` + 字面量 `grep`），因为开发改完后笔记已经旧了。开发部对笔记里标「可复用」的项，**用前必须打开确认**签名和行为——设计部不写代码，它的可复用判断只是线索。
+**新需求怎么用缓存（见 code-recon §1.1）**：设计部先做新鲜度检查——`recordedCommit == HEAD` 且工作区干净 → 跳过第 0 层定向，直接按本 PRD 定位（`cacheUsed=full`）；commit 变了 → 用 `git diff --name-only <recordedCommit>..HEAD` + `git status --porcelain` 找受影响模块，**只重查受影响模块、更新 repo-notes 对应条目并推进 recordedCommit**（`cacheUsed=incremental`，未提交改动不写入缓存）；缓存不存在 / commit 不可比 / 仓库路径不符 → 整份重建（`cacheUsed=none`）；`updatedAt` 超过 30 天对本次涉及模块重查；规则文件 hash 变了只重采集规则表。
+
+**不变的原则**：笔记只做定向，不做结论。要改/要验的符号仍必须现查（`find_referencing_symbols` + 字面量 `grep`），开发部对笔记里标「可复用」的项**用前必须打开确认**签名和行为。
 
 **笔记管定向，现查管结论，用前必确认。**
 
