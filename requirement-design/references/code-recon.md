@@ -2,7 +2,7 @@
 
 > 三个部门共用。设计部做完整侦察并产出 `codebase-notes.md`；开发部、测试部只读笔记，不重新侦察。
 > 核心原则：**不扫盘。按漏斗逐层收窄，每层只放行下一层需要的东西。**
-> **侦察前先做项目规则采集**：按 `../../references/project-rules.md` 读取目标仓库的 `AGENTS.md` / `CLAUDE.md` 等规则文件（目标仓库不在会话 cwd 下时 DSH 不会自动注入，必须按绝对路径读）。规则不读，后面每一步都可能违反项目硬约束。
+> **侦察前先做项目规则采集**：按 `../../references/project-rules.md` 的完整清单读取规则文件——目标仓库的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.cursor/rules/`、`.trae/rules/`、`.claude/`、`.codex/` 等，以及用户级 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`（目标仓库不在会话 cwd 下时 DSH 不会自动注入，必须按绝对路径读；`~/.dsh/AGENTS.md` 由 DSH 自动注入）。规则不读，后面每一步都可能违反项目硬约束。
 
 ## 1. 四层漏斗
 
@@ -23,7 +23,7 @@
 
 先看仓库自己怎么描述自己。重点抓三样：模块怎么分的、编码规范在哪、测试命令是什么。读完能回答「这个需求大概落在哪个模块」就可以进下一层，不要在这一层读业务代码。
 
-**同时按 `../../references/project-rules.md` 采集项目规则**：目标仓库的 `AGENTS.md`、`CLAUDE.md`、`.cursor/rules/`、AGENTS.md 里被引用为“强制”的规则文件，以及用户级 `~/.dsh/AGENTS.md`（DSH 会自动注入，上下文里没有才补读）。至少读仓库根的 `AGENTS.md`——它通常写着 i18n、命名、测试、提交等硬约束。把可判定的条目记进 `codebase-notes.md` 第 8 节，每条标来源 `文件:行`。读不到或无规则文件，按 project-rules.md 第 4 节如实写。
+**同时按 `../../references/project-rules.md` 的完整清单采集项目规则**：目标仓库的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.cursor/rules/*.mdc`、`.cursor/skills/*/SKILL.md`、`.trae/rules/*.md`、`.claude/`、`.codex/`、`.github/copilot-instructions.md`、`.serena/memories/`、子目录 `AGENTS.md`、以及 AGENTS.md 引用为“强制”的规则文件；**用户级 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`**（DSH 不会注入它们，必须显式读；`~/.dsh/AGENTS.md` 会自动注入，上下文里没有才补读）。把可判定的条目记进 `codebase-notes.md` 第 8 节，每条标来源 `文件:行`。读不到或无规则文件，按 project-rules.md 第 4 节如实写。
 
 ### 第 1 层：定位
 
@@ -82,7 +82,7 @@ Serena 冷启动有成本（大仓库首次索引可能要几十秒到几分钟�
 |---|---|---|
 
 ## 8. 项目规则（强制）
-> 来源：目标仓库的 AGENTS.md / CLAUDE.md / 被引用的强制规则文件 / 子目录补充规则。每条标 `文件:行`。
+> 来源：目标仓库的 AGENTS.md / CLAUDE.md / GEMINI.md / .cursor/rules / .trae/rules / .claude / .codex / 被引用的强制规则文件 / 子目录补充规则，以及用户级 ~/.codex/AGENTS.md、~/.claude/CLAUDE.md。每条标 `文件:行`。
 > 没有规则文件写「目标仓库无规则文件」，读不了写进第 7 节。
 > 拼写一眼就能判定的规则（如「用户可见中文必须 tr()」）要同时进 design.md A10 的 AC。
 

@@ -8,7 +8,7 @@
 
 ## 0. 项目规则与入口路由
 
-**项目规则采集（所有部门）**：目标项目的 `AGENTS.md` / `CLAUDE.md` / 被引用的强制规则文件（如 `I18N.md`、`.cursor/rules/`）**必须被显式读取**——DSH 的 `agent-instructions` 只自动注入「会话 cwd 所在项目」的规则链和用户级 `~/.dsh/AGENTS.md`；当会话 cwd 是 `E:\Agent\develop-dep`、目标仓库在别处时，目标仓库的规则不会被自动注入到部门子代理。所以：
+**项目规则采集（所有部门）**：目标项目与用户级的各类 agent 规则文件**必须被显式读取**——DSH 的 `agent-instructions` 只自动注入「会话 cwd 所在项目」的 `AGENTS.md`/`CLAUDE.md` 链和用户级 `~/.dsh/AGENTS.md`；当会话 cwd 是 `E:\Agent\develop-dep`、目标仓库在别处时，目标仓库的规则不会被自动注入到部门子代理。要读的不止 `AGENTS.md`：还有 `CLAUDE.md`、`GEMINI.md`、`.cursor/rules/`、`.cursor/skills/`、`.trae/rules/`、`.claude/`、`.codex/`、`.github/copilot-instructions.md`、`.serena/memories/`，以及用户级 `~/.codex/AGENTS.md`（这份常有跨项目的硬规则，DSH 不会注入）、`~/.claude/CLAUDE.md`。完整清单与冲突处理见 `references/project-rules.md`。所以：
 
 - 编排 agent 在入口检查时找到目标仓库的规则文件路径（`ruleFiles`），传路径给每个 subagent
 - 设计部按 `references/project-rules.md` 采集并记入 `codebase-notes.md` 第 8 节（每条标来源文件:行），把可判定的规则转成 AC / R

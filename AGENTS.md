@@ -10,6 +10,6 @@
 2. 不要自己直接加载 `requirement-design/`、`development/`、`qa/`、`review/` 的 SKILL 开工——这四个部门只由编排 agent 用 `subagent` 派发，不由用户直接触发。
 3. 部门必须走 `subagent` 工具，一个部门一个独立子代理；不要用 `subagent_fork`。
 
-**目标项目的规则文件**（`<repo>/AGENTS.md`、`CLAUDE.md` 等）不在这里：它们不在本目录的 cwd 下时 DSH 不会自动注入，由编排 agent 采集路径传给部门、部门按绝对路径读（见 `references/project-rules.md`）。
+**目标项目的规则文件**（`<repo>/AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.cursor/rules`、`.trae/rules`、`.claude`、`.codex` 等，以及用户级 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`）不在这里：它们不在本目录的 cwd 下时 DSH 不会自动注入，由编排 agent 采集路径传给部门、部门按绝对路径读（见 `references/project-rules.md`）。
 
 完整的流程、门禁、产物目录见 `README.md`。

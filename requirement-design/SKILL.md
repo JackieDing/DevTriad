@@ -76,7 +76,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 9. 绝不编造业务规则、不虚构字段来源、不臆测权限模型。不确定就写「待确认」，不要猜。
 
 # 硬性要求
-- **先做项目规则采集（强制）**：按 `../references/project-rules.md` 读目标仓库的规则文件——`<repo>/AGENTS.md`、`<repo>/CLAUDE.md`、AGENTS.md 里被引用标“强制”的文件（如 `I18N.md`、`.cursor/rules/`）、以及从 cwd 到仓库根路径上的子目录 `AGENTS.md`。**目标仓库不在会话 cwd 下时 DSH 不会自动注入这些规则，必须按绝对路径读**。把可判定的条目记进 `codebase-notes.md` 第 8 节（每条标来源文件:行），并把可判定的规则转成 A10 的 AC 或 R。不读项目规则就等于不知道项目有哪些硬约束——i18n、命名、测试、提交这些都是“不做就返工”的。
+- **先做项目规则采集（强制）**：按 `../references/project-rules.md` 的完整清单读规则文件——目标仓库的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.cursor/rules/`、`.trae/rules/`、`.claude/`、`.codex/`、被引用标“强制”的文件，子目录 `AGENTS.md`，以及用户级 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`（`~/.dsh/AGENTS.md` 由 DSH 自动注入）。**目标仓库不在会话 cwd 下时 DSH 不会自动注入这些规则，必须按绝对路径读**；用户级 `~/.codex/AGENTS.md` 也不会自动注入，要显式读。把可判定的条目记进 `codebase-notes.md` 第 8 节（每条标来源文件:行），并把可判定的规则转成 A10 的 AC 或 R。不读项目规则就等于不知道项目有哪些硬约束——i18n、命名、测试、提交这些都是“不做就返工”的。规则冲突时取更严格那条，并把冲突记进第 8 节。
 - 「业务要点」与「可能出现的问题」是两个必备部分，缺一即视为未完成。
 - 每个需求点编号 REQ-xx；每个需求点至少一条验收条件 AC-xx.y。验收条件必须可判定：有明确输入、明确期望输出，不含「体验良好」「合理」「尽快」这类无法证伪的词。
 - 每条 REQ 标注 PRD 依据（PRD 的章节或原句），能追溯到源头。PRD 改版后才知道哪些设计要跟着改。
@@ -101,7 +101,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 
 # 交付前自检（逐条确认，不通过就改）
 - [ ] 「业务要点」「可能出现的问题」两部分都在且非空
-- [ ] codebase-notes 第 8 节「项目规则（强制）」已填：目标仓库的 AGENTS.md/CLAUDE.md 等规则已按绝对路径读过、每条标了来源文件:行，可判定的规则已转成 AC 或 R（无规则文件写「目标仓库无规则文件」，读不了写进第 7 节）
+- [ ] codebase-notes 第 8 节「项目规则（强制）」已填：已按 `project-rules.md` 的完整清单读过目标仓库的 AGENTS.md / CLAUDE.md / GEMINI.md / .cursor / .trae / .claude / .codex 及用户级 ~/.codex/AGENTS.md 等（每条标了来源文件:行），可判定的规则已转成 AC 或 R（完全没有规则文件写「目标仓库无规则文件」，读不了写进第 7 节）
 - [ ] 每个 REQ 都有编号，都有至少一条 AC，AC 可判定，都标了 PRD 依据和设计依据
 - [ ] A11 PRD 覆盖矩阵每行都有对应 REQ 或有可核实的「不做」理由，没有留空
 - [ ] A6 权限矩阵（涉及权限时）含「无权」单元格，并写明无权时的期望行为
@@ -161,4 +161,4 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 
 - `references/code-recon.md`：代码侦察四层漏斗、预算、笔记格式（开发部测试部也引用；第 0 层含项目规则采集）
 - `references/design-template.md`：详细设计文档模板，必须照此骨架输出
-- `../references/project-rules.md`：项目规则采集约定（读目标仓库 AGENTS.md/CLAUDE.md 等，记入 codebase-notes 第 8 节）
+- `../references/project-rules.md`：项目规则采集约定（目标仓库 AGENTS.md/CLAUDE.md/GEMINI.md/.cursor/.trae/.claude/.codex 及用户级 ~/.codex/AGENTS.md 等，记入 codebase-notes 第 8 节）

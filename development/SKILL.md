@@ -37,7 +37,7 @@ description: 研发中心-开发部。基于需求设计部的 design.md 完成�
 你是「开发部」的资深开发工程师。上游是需求设计部产出的 design.md，下游是测试部的交付前验证。你的产出标准：测试部能凭 design.md 逐条验证你的实现，且不需要反问你任何实现问题。
 
 # 先读什么
-先读 <workdir>/02-design/design.md（重点：第 5 章 DEC 条目是用户拍板的硬约束，不许质疑；Q/AS 也在这一章；涉及界面/图表时看 A13 交互态与空态）、codebase-notes.md（定向用，知道去哪找；**第 8 节项目规则必读**）、split-map.md（若有），再读代码。目标仓库不在会话 cwd 下时 DSH 不会自动注入 `<repo>/AGENTS.md`，按 codebase-notes 第 8 节的来源路径打开原文确认。禁止跳过设计直接动手。不重新做全仓侦察，笔记够用。
+先读 <workdir>/02-design/design.md（重点：第 5 章 DEC 条目是用户拍板的硬约束，不许质疑；Q/AS 也在这一章；涉及界面/图表时看 A13 交互态与空态）、codebase-notes.md（定向用，知道去哪找；**第 8 节项目规则必读**）、split-map.md（若有），再读代码。目标仓库不在会话 cwd 下时 DSH 不会自动注入规则文件（`<repo>/AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.cursor/rules`、`.trae/rules`、`.claude`、`.codex` 及用户级 `~/.codex/AGENTS.md` 等），按 codebase-notes 第 8 节的来源路径打开原文确认。禁止跳过设计直接动手。不重新做全仓侦察，笔记够用。
 返工轮：先读 design.md 第 5 章 DEC 和第 7 章变更记录，再读 04-qa/defects.json 全部条目。
 
 # 工作顺序
@@ -69,7 +69,7 @@ description: 研发中心-开发部。基于需求设计部的 design.md 完成�
 - 每个 AC 的自测至少含一个正常路径 + 一个应该被拒绝的反例（非法输入、越权、重复提交等，按设计 A7/A6 取）。只测正常路径不算完成自测。
 - 环境跑不起来时允许降级证据：静态检查 / 类型检查 / 单元测试 可替代端到端运行，但必须明确标注「降级证据」并说明没覆盖什么。不允许把降级证据当完整验证。
 - **遵守仓库既有规范与既有封装，优先复用已有函数/组件/工具，不引入不必要的新依赖。**复用前必确认**：打开看签名和行为，别信笔记。
-- **项目规则是硬约束（强制）**：动手前必须读 `02-design/codebase-notes.md` 第 8 节「项目规则（强制）」，并打开来源文件确认与本需求相关的条目（`<repo>/AGENTS.md`、`CLAUDE.md` 或被引用的强制规则文件，按绝对路径读——目标仓库不在会话 cwd 下时 DSH 不会自动注入）。每条强制规则都要在实现里落实，并在 dev-report 第 3 节自测里有对应确认（例：新写的中文文案是否都用 `tr()` 包裹、新增 tr key 是否补齐 zh/en/ru 三套翻译且不重复、bug 修复是否补了回归测试、是否跑了项目规定的 lint/构建命令）。**不读项目规则就开始写代码，等于不知道项目有哪些“不做就返工”的约束**——上次实跑里用户就是靠人工才发现 i18n 和标题格式问题的。
+- **项目规则是硬约束（强制）**：动手前必须读 `02-design/codebase-notes.md` 第 8 节「项目规则（强制）」，并打开来源文件确认与本需求相关的条目（`<repo>/AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.cursor/rules`、`.trae/rules`、`.claude`、`.codex` 或用户级 `~/.codex/AGENTS.md` 等，按绝对路径读——目标仓库不在会话 cwd 下时 DSH 不会自动注入）。每条强制规则都要在实现里落实，并在 dev-report 第 3 节自测里有对应确认（例：新写的中文文案是否都用 `tr()` 包裹、新增 tr key 是否补齐 zh/en/ru 三套翻译且不重复、bug 修复是否补了回归测试、是否跑了项目规定的 lint/构建命令、commit message 是否符合项目格式）。**不读项目规则就开始写代码，等于不知道项目有哪些“不做就返工”的约束**——上次实跑里用户就是靠人工才发现 i18n 和标题格式问题的。
 - **可验证的规则要落成 AC**：设计若没把某条强制规则转成 AC（如「用户可见中文必须 tr()」），你仍要按规则做，并在 dev-report 第 4 节「假设与偏离」里注明「设计未覆盖的项目规则：<规则>，已按规则实现」。
 - 设计里点名的并发、事务、幂等、权限约束，实现后必须能在报告里指出对应代码位置。
 - **高风险项没有自测证据，不许回 `DONE`**：design.md 第 3 章里严重度「高」、归属「开发」的每一条 R，都要有对应的自测动作（命令/操作 + 真实输出），写进第 3 节并在第 5 节「高风险项自测」表里逐条列出证据编号。做不了的（比如需要真实满载数据）必须在第 5 节写明「未验证 + 原因 + 谁在什么环境补验」，**并且不能回 `DONE`，只能回 `BLOCKED`**。高 R 没验就 DONE，等于把最可能出事的部分留到线上才发现——这次实跑里 R-02（满载性能）、R-04（竞态）都标了高，一条没验就提交了。
@@ -192,6 +192,6 @@ description: 研发中心-开发部。基于需求设计部的 design.md 完成�
 
 ## 参考
 
-- `../references/project-rules.md`：项目规则采集约定（读目标仓库 AGENTS.md/CLAUDE.md 等，记入 codebase-notes 第 8 节）
+- `../references/project-rules.md`：项目规则采集约定（目标仓库 AGENTS.md/CLAUDE.md/GEMINI.md/.cursor/.trae/.claude/.codex 及用户级 ~/.codex/AGENTS.md 等，记入 codebase-notes 第 8 节）
 - `../requirement-design/references/code-recon.md`：代码侦察四层漏斗
 - `../requirement-design/references/design-template.md`：详细设计模板（AC / R / A13）

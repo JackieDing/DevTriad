@@ -5,18 +5,41 @@
 
 ## 1. 要读哪些文件
 
-按顺序找，**最多读 3 个**（规则正文通常几百行，别无限展开）：
+先扫**目标仓库根**和**用户全局规则目录**，再读内容。**规则文件正文通常几十到几百行，不按“最多 3 个”硬卡**——按优先级读完所有存在的强制规则；只有特别大的参考文档（如整本指南）才节选。
 
-1. **目标仓库根**（`<repo>/`）：
-   - `AGENTS.md`（第一优先）
-   - `CLAUDE.md`（若与 AGENTS.md 内容重复可跳过；DSH 也把两者视为同级候选）
-   - `AGENTS.local.md`、`CLAUDE.local.md`（本地个人覆盖，存在才读）
-2. **目标模块所在目录到仓库根之间**的 `AGENTS.md`（子目录里的补充规则；路径上逐级看，存在才读）
-3. `AGENTS.md` 里明确引用的**强制规则文件**（如 `I18N.md`、`.cursor/rules/*.mdc`、`docs/xxx.md`）——只读被显式引用且被标为“强制”的
-4. 其它 agent 工具的规则文件（若存在且和上面不重复）：`.cursor/rules/`、`.github/copilot-instructions.md`
-5. **用户级全局规则**：`~/.dsh/AGENTS.md`、`~/.agents/AGENTS.md` —— DSH 会自动注入 main 和 subagent，不用重复读取；若部门发现上下文里没有，再按这两个路径补读
+### A. 目标仓库内（存在就列出来）
+
+| 工具族 | 文件 / 目录 | 说明 |
+|---|---|---|
+| DSH / Claude / Codex / 通用 | `AGENTS.md`、`CLAUDE.md`、`AGENTS.local.md`、`CLAUDE.local.md` | 第一优先；`CLAUDE.md` 与 AGENTS.md 内容重复时读一份即可 |
+| DSH / Claude / Codex / 通用 | 从目标模块目录到仓库根路径上的 `AGENTS.md` | 子目录补充规则，逐级找，存在才读 |
+| Gemini | `GEMINI.md` | Gemini Agent 的项目指南，常与 AGENTS.md 互补（如加密组件不可改、架构说明） |
+| Cursor | `.cursor/rules/*.mdc`、`.cursor/rules/*.md`、`.cursor/skills/*/SKILL.md` | 逐文件读；`.mdc` frontmatter 有 `alwaysApply` / `globs` 时按适用性挑，不适用可跳过 |
+| Trae | `.trae/rules/*.md` | 如 `git-commit-message.md` 这类强制格式 |
+| Claude Code | `.claude/CHANGELOG_GUIDE.md`、`.claude/settings.json`、`.claude/settings.local.json` | 项目约定 + hook 配置（settings 里有 hook 说明哪些动作会被记录/拦截） |
+| Codex | `.codex/config.toml`、`.codex/hooks.json`、`.codex/agents/`、`.codex/hooks/` | 配置文件/自定义 agent/钩子；有 agent 定义时，其指令也要看 |
+| Copilot | `.github/copilot-instructions.md`、`.github/instructions/*.md` | 若存在 |
+| Serena | `.serena/memories/*.md` | 记忆条目里可能有项目约定（有就扫一眼） |
+| Windsurf 等其它 | `.windsurfrules`、`.windsurf/rules/` | 若存在 |
+| 被 AGENTS.md 显式引用的 | 如 `I18N.md`、`.cursor/rules/*.mdc`、`docs/xxx.md` | 只读被标为“强制”的；AGENTS.md 引用了但上表没列到的，按引用路径打开 |
+
+### B. 用户级全局规则（DSH 不会注入这些，必须显式读）
+
+| 文件 | 说明 |
+|---|---|
+| `~/.dsh/AGENTS.md`、`~/.agents/AGENTS.md` | DSH 自己的用户级规则——DSH 会自动注入 main 和 subagent；**若部门上下文里没有，再按这两个路径补读** |
+| `~/.codex/AGENTS.md` | Codex 的用户级规则——**DSH 不会注入**。这份常常包含跨项目、很具体的开发规则（如“先出方案等批准”“BUG 先写复现测试”“改超 3 个文件先拆分”），必须显式读 |
+| `~/.claude/CLAUDE.md` | Claude Code 的用户级规则（如 CodeGraph 用法），存在就读 |
+| `~/.gemini/GEMINI.md`（或 `GEMINI.md`） | 若存在 |
+| `~/.cursor/rules/`、`~/.cursorrules`、`~/.trae/rules/`、`~/.aider.conf.yml` | 存在就读 |
 
 > 本仓库自身的 `E:\Agent\develop-dep\AGENTS.md` 只面向入口会话（“先读 orchestrator”）。**部门子代理不要执行它**——它收到的是编排方给的部门 SKILL 路径，按那个执行。
+
+### 优先级与冲突
+
+1. 目标仓库的 `AGENTS.md` / `CLAUDE.md` > 项目内其它工具规则（`GEMINI.md`、`.cursor/rules`、`.trae/rules`、`.claude`、`.codex`）> 被引用的强制文档 > 用户级全局（`~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`、`~/.dsh/AGENTS.md`）
+2. 同一件事两处规则不一致时 → **取更严格的那条**，并在 `codebase-notes.md` 第 8 节里把冲突记下来，交设计部/用户裁决
+3. 项目规则 > 通用编码习惯（以项目为准）
 
 ## 2. 从规则里提取什么
 
@@ -52,6 +75,7 @@
 
 ## 4. 没找到 / 读不到时
 
-- 目标仓库没有 `AGENTS.md` / `CLAUDE.md` 等规则文件 → 在 `codebase-notes.md` 第 8 节写「目标仓库无规则文件」，不要写“无规则”。
+- 目标仓库和用户级都没有任何规则文件 → 在 `codebase-notes.md` 第 8 节写「目标仓库无规则文件」，不要写“无规则”。
 - 规则文件存在但读不了（权限、加密）→ 写进第 7 节「没查清的」并说明，让编排方/用户补。
+- 只找到部分工具族（比如有 `GEMINI.md` 没有 `AGENTS.md`）→ 读有的那些，并在第 8 节注明「已找到的来源：…；未发现：…」。
 - **不要**因为“读规则不在预算里”就跳过——规则正文一般只有几十到几百行，属于第 0 层的核心输入。
