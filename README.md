@@ -189,6 +189,8 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 
 **新需求怎么用缓存（见 code-recon §1.1）**：设计部先做新鲜度检查——`recordedCommit == HEAD` 且工作区干净 → 跳过第 0 层定向，直接按本 PRD 定位（`cacheUsed=full`）；commit 变了 → 用 `git diff --name-only <recordedCommit>..HEAD` + `git status --porcelain` 找受影响模块，**只重查受影响模块、更新 repo-notes 对应条目并推进 recordedCommit**（`cacheUsed=incremental`，未提交改动不写入缓存）；缓存不存在 / commit 不可比 / 仓库路径不符 → 整份重建（`cacheUsed=none`）；`updatedAt` 超过 30 天对本次涉及模块重查；规则文件 hash 变了只重采集规则表。
 
+**复用不是只读——新需求要补全缓存（见 code-recon §1.3）**：每次侦察探到的仓库级事实（新模块、新既有定义/权限/组件、新相似实现、新规则）都按「按 key 去重、只追加/更新不删别人条目、冲突并列、原子写」合并进 `repo-notes.md`，并在 `## 8` 补一行补全记录（时间/slug/类型/新增条目）。需求级事实（本次要改的符号、影响面、确认到的行为）只留在 `codebase-notes.md`。这样缓存会随使用逐步覆盖更多模块，而不是每做一次需求仍是同一个初始子集。
+
 **不变的原则**：笔记只做定向，不做结论。要改/要验的符号仍必须现查（`find_referencing_symbols` + 字面量 `grep`），开发部对笔记里标「可复用」的项**用前必须打开确认**签名和行为。
 
 **笔记管定向，现查管结论，用前必确认。**

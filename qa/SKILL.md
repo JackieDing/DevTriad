@@ -153,4 +153,4 @@ description: 研发中心-测试部。对开发部产物做交付前验证，按
 
 - `references/verification-checklist.md`：验证清单 + 报告骨架
 - `../requirement-design/references/code-recon.md`：引用查询的做法（只查不改）
-- `../references/project-rules.md`：项目规则采集约定（项目规则符合性验证的依据，见 codebase-notes 第 8 节）
+- `../references/project-rules.md`：项目规则采集约定（项目规则符合性验证的依据；规则表主存 `repo-notes.md` 第 7 节，需求适用条目在 `codebase-notes.md` 第 8 节）

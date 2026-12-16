@@ -193,6 +193,6 @@ description: 研发中心-开发部。基于需求设计部的 design.md 完成�
 
 ## 参考
 
-- `../references/project-rules.md`：项目规则采集约定（目标仓库 AGENTS.md/CLAUDE.md/GEMINI.md/.cursor/.trae/.claude/.codex 及用户级 ~/.codex/AGENTS.md 等，记入 codebase-notes 第 8 节）
+- `../references/project-rules.md`：项目规则采集约定（目标仓库 AGENTS.md/CLAUDE.md/GEMINI.md/.cursor/.trae/.claude/.codex 及用户级 ~/.codex/AGENTS.md 等；规则表主存 `repo-notes.md` 第 7 节，需求适用条目在 `codebase-notes.md` 第 8 节）
 - `../requirement-design/references/code-recon.md`：代码侦察四层漏斗
 - `../requirement-design/references/design-template.md`：详细设计模板（AC / R / A13）

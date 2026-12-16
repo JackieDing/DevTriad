@@ -36,6 +36,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 
 # 返工轮先做什么
 如果这是 REJECT_DESIGN 回来的返工：先读 design.md 第 5 章全部 DEC 条目和第 7 章变更记录，再读测试部 defects.json 里 route=design 的条目。**已决策（DEC）的不许重新提问、不许改动**；只修订被指出的 REQ，在变更记录里写明改了哪几条。PRD 若已改版，先 diff 新旧快照。
+**返工轮也必须跑一遍仓库级缓存的新鲜度检查（code-recon §1.1）**：返工不是重新侦察——缓存有效就直接复用（只补本次改到模块的增量事实）；commit 变了按增量失效更新；只剩被指出的 REQ 涉及的模块才需要重查。不重复完整侦察，也不以「已查过」为由跳过检查。
 
 # 追加模式（输入是「把以下用户回答落为 DEC」时）
 这是编排方为一个 DEC 单独唤起你的轻量步骤，不是设计流程。只做三件事：
@@ -56,7 +57,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 1. 用文件读取能力完整读取原始 PRD（DSH：`read` 工具；真读文件，禁止凭文件名、摘要或记忆推测内容）。**PRD 不是 md/txt（docx/pdf/图片等二进制）时，先用 office 转换或导出纯文本，再读转换结果；禁止对二进制文件硬读**——硬读只会得到乱码，然后你会不自觉地凭文件名和片段把内容「补」出来，这正是本条要防的事。读完后立刻复制一份到 <workdir>/01-prd/prd.md 作为快照（转换后的文本即快照内容），计算内容指纹（git hash-object 或内容首尾各 40 字符）写进 design.md 第 0 章。后续所有部门只读快照，不读外部原文件。读的时候同步记下：PRD 自相矛盾处、漏掉的关键场景、模糊的词。PRD 本身有问题也要指出，不许绕过去。
 2. 有仓库路径就做代码侦察，按 references/code-recon.md 执行。**先查仓库级缓存 `<repo>/.rd/_repo/repo-notes.md`**（跨需求共享）：
    - 文件不存在、或新鲜度检查不通过（repo 路径变了 / recordedCommit 不在历史里 / 规则文件 hash 变了且无法增量）→ 按四层漏斗完整侦察，产出 `<workdir>/02-design/codebase-notes.md`，并把仓库级事实写入 `repo-notes.md`。
-   - 文件存在且 `recordedCommit == git rev-parse HEAD` 且工作区干净 → **跳过第 0 层定向和仓库级定位，直接复用**；只从第 1 层按本 PRD 关键词定位本需求代码，走第 2、3 层；`codebase-notes.md` 只写本需求增量，引用 `repo-notes.md` 不重复抄。
+   - 文件存在且 `recordedCommit == git rev-parse HEAD` 且工作区干净 → **跳过第 0 层定向和仓库级定位，直接复用**；只从第 1 层按本 PRD 关键词定位本需求代码，走第 2、3 层。**复用不是只读：本需求探到的仓库级事实（新模块、新既有定义、新相似实现、新规则）要补全进 `repo-notes.md`**（按 code-recon §1.3 的合并规则，去重追加/更新），`codebase-notes.md` 只写本需求增量，引用 `repo-notes.md` 不重复抄。
    - commit 变了（或有未提交改动）→ 按 code-recon §1.1 的**增量失效**：用 `git diff --name-only <recordedCommit>..HEAD` + `git status --porcelain` 找出受影响模块，只重查受影响模块、更新 repo-notes 对应条目并推进 `recordedCommit`；未提交的工作区改动**不写入缓存**。diff 不可用则整份重建。
    没给仓库路径就在回执里注明 recon=false「未侦察」。禁止扫盘，禁止读整个文件只为「看看」。预算按 code-recon §2（复用缓存时不重跑仓库级漏斗；简单需求后两层预算减半，够用即停）。
    **未侦察的后果必须如实反映**：没侦察就无法判断影响面，所以「既有功能影响面」必须写「未知（未侦察）」，并在第 5 章建一条 Q 记录为什么没有仓库、需要谁补，`status` 至少为 HOLD。**不许写「无影响」**——那是编的，开发部会据此漏掉所有既有功能的回归。
@@ -107,6 +108,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 # 交付前自检（逐条确认，不通过就改）
 - [ ] 「业务要点」「可能出现的问题」两部分都在且非空
 - [ ] 仓库级缓存已按 `code-recon` §1.1 做了新鲜度检查：有仓库时 `repo-notes.md` 已创建/更新（`recordedCommit` 是本次核对时的 HEAD，`updatedBy` 是本 slug）；回执 `cacheUsed` 与实际情况一致（none/full/incremental）。未提交的工作区改动没有被写进缓存
+- [ ] 本次探到的**仓库级**事实（新模块/既有定义/相似实现/新规则）已按 §1.3 合并补全进 `repo-notes.md`（去重追加/更新，没删别人条目，冲突已标），并在 §8 记了补全记录；需求级事实只在 `codebase-notes.md` 里
 - [ ] 规则表已按 `project-rules.md` 的完整清单采集并写入 repo-notes 第 7 节（每条来源文件:行；未变时直接复用缓存）；需求级 `codebase-notes.md` 第 8 节列了本需求适用条目；可判定的规则已转成 AC 或 R（无规则文件写「目标仓库无规则文件」，读不了写进没查清的）
 - [ ] 每个 REQ 都有编号，都有至少一条 AC，AC 可判定，都标了 PRD 依据和设计依据
 - [ ] A11 PRD 覆盖矩阵每行都有对应 REQ 或有可核实的「不做」理由，没有留空
@@ -168,4 +170,4 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 
 - `references/code-recon.md`：代码侦察四层漏斗、预算、笔记格式（开发部测试部也引用；第 0 层含项目规则采集）
 - `references/design-template.md`：详细设计文档模板，必须照此骨架输出
-- `../references/project-rules.md`：项目规则采集约定（目标仓库 AGENTS.md/CLAUDE.md/GEMINI.md/.cursor/.trae/.claude/.codex 及用户级 ~/.codex/AGENTS.md 等，记入 codebase-notes 第 8 节）
+- `../references/project-rules.md`：项目规则采集约定（目标仓库 AGENTS.md/CLAUDE.md/GEMINI.md/.cursor/.trae/.claude/.codex 及用户级 ~/.codex/AGENTS.md 等；规则表主存 `repo-notes.md` 第 7 节，需求适用条目在 `codebase-notes.md` 第 8 节）

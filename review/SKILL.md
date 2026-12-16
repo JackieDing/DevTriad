@@ -1,4 +1,4 @@
-﻿---
+---
 name: devtriad-review
 disable-model-invocation: true
 user-invocable: false
@@ -107,5 +107,5 @@ description: 研发中心-评审部。在测试部给出 ACCEPT 后、交付前�
 
 ## 参考
 
-- `../references/project-rules.md`：项目规则采集约定（核对 codebase-notes 第 8 节是否被测试覆盖）
+- `../references/project-rules.md`：项目规则采集约定（核对 `codebase-notes.md` 第 8 节的适用条目是否被测试覆盖；需要完整规则表时看 `repo-notes.md` 第 7 节）
 - `../qa/references/verification-checklist.md`：交付前验证清单 + 报告骨架
