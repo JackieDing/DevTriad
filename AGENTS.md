@@ -1,6 +1,6 @@
-# 研发中心 Agent 流水线
+﻿# 研发中心 Agent 流水线
 
-本目录是研发中心 Agent 技能体系。**唯一入口是编排 agent**（`orchestrator/SKILL.md`，技能名 `rd-orchestrator`）。
+本目录是研发中心 Agent 技能体系。**唯一入口是编排 agent**（`orchestrator/SKILL.md`，技能名 `devtriad`）。
 
 > 如果你是被编排 agent 派发的**部门子代理**（收到的提示词里指定了部门 SKILL 的路径），**忽略本文件**，按收到的部门 SKILL 执行。本文件只约束入口会话和编排 agent。
 

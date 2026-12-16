@@ -4,9 +4,9 @@
 
 > 本文以 **DSH** 为参考实现来写工具名（`subagent`、`ask_user_question`、`customSkillDirs` 等）；流程与契约是工具无关的，换平台时的能力对照见 §10「跨工具使用（非 DSH）」。
 
-**唯一入口**：PRD 一进来，第一个被加载的必须是 `orchestrator/SKILL.md`，不是任何部门。什么时候进入设计、什么时候进入开发、测试、评审，都由编排 agent 按门禁裁决。四个部门的 SKILL 只由编排方按路径交给 subagent 读文件，不能作为用户入口，也不进技能目录（见 §10「挂成技能」）。**用户绕过编排直接让某个部门开工（比如直接贴 PRD 说"设计一下"）就是绕过入口**——实际发生过一次：设计部和开发部在同一个会话里做完，测试部、评审部、编排 agent 从头到尾没启动（`rd-orchestrator` 在会话里出现 0 次）。
+**唯一入口**：PRD 一进来，第一个被加载的必须是 `orchestrator/SKILL.md`，不是任何部门。什么时候进入设计、什么时候进入开发、测试、评审，都由编排 agent 按门禁裁决。四个部门的 SKILL 只由编排方按路径交给 subagent 读文件，不能作为用户入口，也不进技能目录（见 §10「挂成技能」）。**用户绕过编排直接让某个部门开工（比如直接贴 PRD 说"设计一下"）就是绕过入口**——实际发生过一次：设计部和开发部在同一个会话里做完，测试部、评审部、编排 agent 从头到尾没启动（`devtriad` 在会话里出现 0 次）。
 
-**快速开始**：加载 `rd-orchestrator`（或读 `orchestrator/SKILL.md`）→ 给它 PRD 路径 + 仓库路径。就这一步，剩下的由它调度。
+**快速开始**：加载 `devtriad`（或读 `orchestrator/SKILL.md`）→ 给它 PRD 路径 + 仓库路径。就这一步，剩下的由它调度。
 
 ## 0. 项目规则与入口路由
 
@@ -259,15 +259,25 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 - [references/project-rules.md](references/project-rules.md) —— 项目规则采集约定（读哪些规则文件、怎么记、怎么验）
 - [references/delivery-note-template.md](references/delivery-note-template.md) —— 交付说明模板
 
-### 挂成技能
+### 安装（DSH bundle 插件）
 
-**已注册**：`E:\Agent\develop-dep` 已加入 preset `cordis.patch.yml` 的 `skill-filesystem.customSkillDirs`（备份在 `cordis.patch.yml.bak-20261215`）。DSH 需重启一次读取新配置后技能目录才会出现 `rd-orchestrator`；重启前入口靠仓库根 `AGENTS.md` 指向 `orchestrator/SKILL.md`，或按文件路径直接读 `orchestrator/SKILL.md`。
+本仓库同时是一个 DSH bundle 插件（`dsh-devtriad`），用一行命令安装：
 
-技能发现规则：该目录下每个 `<子目录>/SKILL.md` 算一个技能；根下的 `README.md`、`AGENTS.md` 没有 frontmatter，会被忽略（仅日志警告）。
+```bash
+# 开发目录（link 方式，改完源码重启即生效）
+dsh plugin --profile desktop add link:E:\Agent\develop-dep
 
-**技能目录里只会出现 `rd-orchestrator`**：四个部门 SKILL 的 frontmatter 设了 `disable-model-invocation: true` + `user-invocable: false`，模型不会自动加载它们、用户也不能用 `/rd-requirement-design` 之类直接调用，`skill` 工具同样加载不到。它们只能由编排 agent 按路径交给 subagent 去读文件。这样入口在机制上只有一个，不靠模型自觉。
+# 或打包后安装 tarball（npm pack 生成的 .tgz）
+dsh plugin --profile desktop add <path>\dsh-devtriad-0.1.0.tgz
+```
 
-用法：`/rd-orchestrator` 起头，后面跟 PRD 路径和仓库路径；或让模型自动按 `rd-orchestrator` 的 description 选中它。用户贴原始 PRD 时，应加载的是 `rd-orchestrator`。
+安装后 DSH 会自动识别包里的 `dsh.bundle`（`cordis.patch.yml`）并加载 `lib/index.js`——它通过 `ctx.skills.registerProvider` 注册 5 个技能：入口 `devtriad` + 四个部门 `devtriad-requirement-design` / `devtriad-development` / `devtriad-qa` / `devtriad-review`。**DSH 需重启一次生效**。
+
+- **技能目录里只会出现 `devtriad`**：四个部门 SKILL 的 frontmatter 设了 `disable-model-invocation: true` + `user-invocable: false`，模型不会自动加载它们、用户也不能用 `/devtriad-requirement-design` 之类直接调用，`skill` 工具同样加载不到。它们只能由编排 agent 按路径交给 subagent 去读文件。
+- 插件加载时会把技能目录的 `resourceBase` 指向包内对应目录（如 `.../dsh-devtriad/orchestrator`），所以编排 SKILL 中引用资源要用**相对技能目录**的路径（如 `../references/project-rules.md`）。
+- 若插件未安装（或没重启 DSH），兜底是：把 `E:\Agent\develop-dep` 加入 preset `cordis.patch.yml` 的 `skill-filesystem.customSkillDirs`（**当前未加**，避免与插件重复注册）；兜底时 `README.md`/`AGENTS.md` 因无 frontmatter 会被忽略，四个部门因 `disable-model-invocation` 不进目录。
+
+用法：`/devtriad` 起头，后面跟 PRD 路径和仓库路径；或让模型自动按 `devtriad` 的 description 选中它。用户贴原始 PRD 时，应加载的是 `devtriad`。
 
 ### 跨工具使用（非 DSH）
 
@@ -278,10 +288,10 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 | 独立上下文子代理 | `subagent` 工具（禁用 `subagent_fork`） | 平台的独立子代理/Task 能力；同样禁用继承历史的 fork；**没有独立子代理能力就不启动流水线** |
 | 向用户提问 | `ask_user_question` | 平台的提问能力；没有就结束本轮等用户回复 |
 | 读文件 | `read` 工具 | 平台的文件读取工具 |
-| 加载技能 | `skill` 工具（对 `rd-orchestrator`） | 平台自己的技能方式；部门 SKILL 按文件路径读 |
+| 加载技能 | `skill` 工具（对 `devtriad`） | 平台自己的技能方式；部门 SKILL 按文件路径读 |
 | 符号引用查询 | Serena `find_referencing_symbols` | 有则用；没有用 grep 近似或标「未能查询引用」 |
 
-- **入口唯一性**：DSH/Claude Code 用 `disable-model-invocation` + `user-invocable` 让四个部门 SKILL 不被自动发现；**不认这两个字段的平台会把部门 SKILL 也扫进技能目录** → 把四个部门目录放到不会被自动扫描的位置（或统一收进 `orchestrator/` 子目录），只暴露 `rd-orchestrator` 为入口。
-- **注册/触发**：按平台自己的技能目录和调用方式（DSH 用 `customSkillDirs` + `/rd-orchestrator`）。
+- **入口唯一性**：DSH/Claude Code 用 `disable-model-invocation` + `user-invocable` 让四个部门 SKILL 不被自动发现；**不认这两个字段的平台会把部门 SKILL 也扫进技能目录** → 把四个部门目录放到不会被自动扫描的位置（或统一收进 `orchestrator/` 子目录），只暴露 `devtriad` 为入口。
+- **注册/触发**：按平台自己的技能目录和调用方式（DSH 用 `customSkillDirs` + `/devtriad`）。
 - **规则自动注入不同**：各平台只自动注入自己认的规则文件；`references/project-rules.md` 的清单不依赖自动注入——所有规则文件都按绝对路径显式读（见 §0）。
 - **`~/.dsh/AGENTS.md` 自动注入**在任何平台都不依赖（DSH 里也是"上下文有就用，没有就按路径补读"）。

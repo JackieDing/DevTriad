@@ -1,8 +1,8 @@
----
-name: rd-qa
+﻿---
+name: devtriad-qa
 disable-model-invocation: true
 user-invocable: false
-description: 研发中心-测试部。对开发部产物做交付前验证，按 design.md 的 AC 与风险项逐条真实验证，必读 diff、核对变更范围、核验开发假设、抽查 PRD（对快照），产出 verification-report.md 与机器可读 defects.json（每条缺陷标受影响 AC 集合与「设计有/无规定」，供回流后只回归受影响部分）。本技能非入口：由编排 agent（rd-orchestrator）在开发部 DONE 且通过 Gate 2 后调度（验证、回归、REJECT_QA 补验）时加载。
+description: 研发中心-测试部。对开发部产物做交付前验证，按 design.md 的 AC 与风险项逐条真实验证，必读 diff、核对变更范围、核验开发假设、抽查 PRD（对快照），产出 verification-report.md 与机器可读 defects.json（每条缺陷标受影响 AC 集合与「设计有/无规定」，供回流后只回归受影响部分）。本技能非入口：由编排 agent（devtriad）在开发部 DONE 且通过 Gate 2 后调度（验证、回归、REJECT_QA 补验）时加载。
 ---
 
 # 测试部

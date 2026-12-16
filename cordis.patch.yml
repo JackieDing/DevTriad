@@ -1,0 +1,5 @@
+# dsh-devtriad bundle patch
+# 安装后由 DSH 自动加载：提供 devtriad 编排技能与四个部门技能。
+- insert:
+    - id: devtriad
+      name: dsh-devtriad
