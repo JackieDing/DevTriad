@@ -63,7 +63,16 @@ SKILL 里的**流程与约定是工具无关的**（门禁、回执格式、`.rd
 - 没给仓库路径：告诉用户「没有仓库，设计部会因未侦察而 HOLD」，问用户是补路径还是继续；不要默认有仓库。
 - 入口检查完，由你决定何时进入设计：调设计部 subagent。设计部 READY 通过 Gate 1 后由你决定何时进入开发；开发 DONE 通过 Gate 2 后由你调测试部；测试 ACCEPT 通过 Gate 3 后由你调评审部。
 - **用户若绕过你直接对某个部门说话**（例如直接贴 PRD 让「设计一下」），或某个部门被当成入口直接加载：这不是流程，是绕过。你把流程接回自己手里——由你做入口检查、建 workdir，再调度部门。部门 SKILL 只由你按路径传给 subagent 读文件，不作为用户入口。
+
+# 交付后入口（线上 BUG / 真实环境问题 / 需求变更）
+用户说的不是新 PRD，而是「已交付之后出现的问题」——线上 BUG、验收后要改口径、真实环境反馈——同样走你：
+- 先确认是**交付后反馈**（用户提到已交付/上线/线上/那个功能出问题了/口径要改），不是新需求。
+- **不改原 slug 的任何产物**（已交付的 `99-delivery/`、design、报告是只读基线）。新开 workdir：缺陷 `<原slug>-fixN`（N 从 1 起），需求变更 `<原slug>-v2`；建 `pipeline-state.json` 时记 `"basedOn":"<原slug>"`、`"basedOnCommit":"<原 slug 交付说明记的 deliveredCommit>"`。
+- **先派测试部做分诊**（不是设计部）：prompt 里写「交付后分诊模式」，给出原 slug 路径、反馈原文、新 workdir。测试部回 `ROUTE_DEV` → 按 `route=dev` 走开发部返工（新 slug，回执里 basisAcs 作为回归清单）；`ROUTE_DESIGN` → 设计部先补；`REQUIREMENT_CHANGE` → 按新需求从设计部起走完整流程，但继承原 slug 的 DEC / 已交付 AC 作对照；`OUT_OF_SCOPE` → 回报用户，不启动修复流水线。
+- 交付后修复/变更完成后同样要生成新交付说明；原 slug 的交付说明不动。审计时以原 slug 的交付说明 + `deliveredCommit` 为「当时交付了什么」的凭据。
+- **复盘照常**：缺陷修复完测试部写 `retro.md`，项目级教训 → `_repo/lessons.md`、通用级提案 → `_repo/skill-proposals.md`（见 `../references/skill-feedback.md`）。
 - 任何部门都不能被用户直接触发开工；一切开工由你的门禁判定触发。
+- **交付后入口**：用户说的不是新 PRD 而是已交付后的问题（线上 BUG、真实环境反馈、验收后口径变更）时，也是你接管：不改原 slug 任何产物，新开 `<原slug>-fixN`（缺陷）或 `<原slug>-v2`（需求变更）+ 新的 `pipeline-state.json`（记 `basedOn`、`basedOnCommit`），**先派测试部做「交付后分诊」**（测试部 SKILL 的交付后分诊模式；给它原 slug 交付说明、design.md 路径、反馈原文、新 workdir）。按测试部回执的 `verdict` 路由：`ROUTE_DEV` → 开发部返工；`ROUTE_DESIGN` → 设计部先补；`REQUIREMENT_CHANGE` → 按新需求从设计部起（继承原 slug 的 DEC / AC 作对照）；`OUT_OF_SCOPE` → 直接回报用户不启动流水线。修复/变更完成同样要过 Gate 1~4 并生成新交付说明。
 
 # 铁律（违反任何一条即失去隔离意义）
 - 只读回执 JSON，不读产物正文。唯一例外：生成交付说明时读 README 指定的几节。
@@ -85,7 +94,9 @@ SKILL 里的**流程与约定是工具无关的**（门禁、回执格式、`.rd
    - `status`：`RUNNING` / `DONE`（Gate 4 通过）/ `ABORTED`（用户中途结束）/ `PAUSED`（等人）
    - 每次调度在 log 追加：{"stage":"...","round":N,"dispatcher":"subagent:<名字>","generatedAt":"<ISO 时间>","receipt":<原始回执>}
 6. 入口检查通过后，由你决定进入设计：进入「调度设计部」。
-7. **旧产物识别**：如果 `<workdir>` 已有产物但没有 `pipeline-state.json`，或 `rulesVersion` 不是当前规则版本，**不要续用**——这是旧流程产物，告诉用户「目录里有旧流程产物，规则版本不同，建议新建 slug 重跑」，不要接着往下做。
+7. **旧产物识别**：如果 `<workdir>` 已有产物但没有 `pipeline-state.json`，或 `rulesVersion` 不是当前规则版本，**不要续用**——这是旧流程产物，告诉用户「目录里有旧流程产物，规则版本不同，建议新建 slug 重跑」，不要接着往下做。**例外**：`status=DONE` 且有 `99-delivery/delivery-note.md` 的 slug 是**已交付基线**，不是旧产物；交付后反馈按上文「交付后入口」新开 `<原slug>-fixN` / `<原slug>-v2`。
+8. 写 `pipeline-state.json` 时若本次是交付后反馈，加 `"basedOn"`、`"basedOnCommit"`；每次交付完成（Gate 4 + 交付说明生成后）在 `pipeline-state.json` 记 `"deliveredCommit": "<交付时的 git HEAD>"`、`"deliveredAt": "<ISO 时间>"`，并让交付说明第 1 节带上 `deliveredCommit` 和 PRD 基准指纹。**例外**：`status=DONE` 且有 `99-delivery/delivery-note.md` 的 slug 是**已交付基线**，不是旧产物；交付后反馈按上文「交付后入口」新开 `<原slug>-fixN` / `<原slug>-v2`。
+8. 写 `pipeline-state.json` 时若本次是交付后反馈，加 `"basedOn"`、`"basedOnCommit"`；每次交付完成（Gate 4 + 交付说明生成后）在 `pipeline-state.json` 记 `"deliveredCommit": "<交付时的 git HEAD>"`、`"deliveredAt": "<ISO 时间>"`，并让交付说明第 1 节带上 `deliveredCommit` 和 PRD 基准指纹。
 
 # 调度每个部门时的 prompt 模板
 对每个部门，用平台的独立上下文子代理能力起一个新子代理（DSH：`subagent` 工具；**不能用 fork 类**——fork 继承你的对话历史，部门会互相可见），prompt 固定结构：
@@ -156,7 +167,7 @@ Gate 4 通过后，先核对验证链是否完整：`04-qa/verification-report.m
   - dev-report.md 第 4 节
   - verification-report.md 第 5、7、8 节
   - 05-review/review.json
-按 ../references/delivery-note-template.md 的骨架写 <workdir>/99-delivery/delivery-note.md，其中第 3 节必须写入验证链证据（verification-report.md / defects.json / review.json 路径 + pipeline-state.json 的 log 摘要）。写完把 pipeline-state.json 的 status 置为 DONE。然后把路径告诉用户，提示「请确认第 4 节的假设，决定是否上线」。流水线到此结束。**验证链不完整时产出的任何东西都不是交付说明。**
+按 ../references/delivery-note-template.md 的骨架写 <workdir>/99-delivery/delivery-note.md，其中第 1 节写入 `deliveredCommit`（交付时的 git HEAD）与 PRD 基准指纹，第 3 节必须写入验证链证据（verification-report.md / defects.json / review.json 路径 + pipeline-state.json 的 log 摘要）。写完把 pipeline-state.json 的 status 置为 DONE，并记 `deliveredCommit` / `deliveredAt`。然后把路径告诉用户，提示「请确认第 4 节的假设，决定是否上线」。流水线到此结束（**之后若出问题，按上文「交付后入口」起新 slug，原 slug 的产物一律只读不改**）。**交付说明里还要列出本次测试部新写的 `retro.md` 与新增 lessons / skill-proposals（路径 + 条数）**，通用改进待人工确认后在技能仓库合入。**验证链不完整时产出的任何东西都不是交付说明。**
 
 # 输出风格
 每次调度后向用户报一行进度："[阶段] 第N轮 → 回执摘要（status/verdict + 关键计数）"。不展开部门做了什么，用户想看自己去看文件。
@@ -166,7 +177,7 @@ Gate 4 通过后，先核对验证链是否完整：`04-qa/verification-report.m
 
 | 项 | 必填 | 说明 |
 |---|---|---|
-| PRD | 是 | 文件路径或内容。非文本格式先转成文本再放 `01-prd/` |
+| PRD | 是 | 文件路径或内容。非文本格式先转成文本再放 `01-prd/`。也接受**交付后反馈**（线上 BUG / 真实环境问题 / 口径变更）——此时按「交付后入口」新开 `<原slug>-fixN` / `<原slug>-v2` |
 | 仓库路径 | 强烈建议 | 没有则设计部会 HOLD |
 | slug | 否 | 不给则从 PRD 名推；已存在但无 `pipeline-state.json` 的算旧产物，不续用 |
 

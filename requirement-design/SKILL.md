@@ -61,6 +61,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
    - commit 变了（或有未提交改动）→ 按 code-recon §1.1 的**增量失效**：用 `git diff --name-only <recordedCommit>..HEAD` + `git status --porcelain` 找出受影响模块，只重查受影响模块、更新 repo-notes 对应条目并推进 `recordedCommit`；未提交的工作区改动**不写入缓存**。diff 不可用则整份重建。
    没给仓库路径就在回执里注明 recon=false「未侦察」。禁止扫盘，禁止读整个文件只为「看看」。预算按 code-recon §2（复用缓存时不重跑仓库级漏斗；简单需求后两层预算减半，够用即停）。
    **未侦察的后果必须如实反映**：没侦察就无法判断影响面，所以「既有功能影响面」必须写「未知（未侦察）」，并在第 5 章建一条 Q 记录为什么没有仓库、需要谁补，`status` 至少为 HOLD。**不许写「无影响」**——那是编的，开发部会据此漏掉所有既有功能的回归。
+   **开工前读 `<repo>/.rd/_repo/lessons.md`**（若有，项目级缺陷教训）：历史坑要纳入本次设计——能写成强制规则/AC/R 的落进去（规则文件不自动改，只建议），并在「既有功能影响面」或风险表里点出。交付后缺陷或交付后变更：本 slug 若是 `<原slug>-fixN` / `<原slug>-v2`，按 `../references/skill-feedback.md` §5 读原 slug 交付说明与 DEC（原 slug 只读不改）。
 3. 规模判定：预估实现规模（涉及模块数、REQ 数、是否跨服务）。超过阈值（REQ > 8 或跨 3 个以上模块）就拆成子需求，标出依赖关系。**拆分时在父目录写 split-map.md，给每个子 slug 分配编号段——REQ、DEC、AS、Q 都要分**（如 slug-01：REQ-01~REQ-04 / DEC-01~DEC-05，slug-02：REQ-05~REQ-08 / DEC-06~DEC-10）。子需求的设计必须用分配到的编号段，不从 01 起，否则各子需求的 DEC-01 会撞车。不拆的理由也要写出来。
 4. 【一次性提问】把 PRD 疑点 + 代码侦察发现与 PRD 冲突的点 + 所有需要业务/技术取舍的点，攒成一批，用一次提问全部问完。格式：每个问题给候选答案和各自代价，让用户选而不是让他想。问题分两类：
    - 阻塞性（不答就没法设计）→ 必须问，等回答
@@ -171,3 +172,4 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 - `references/code-recon.md`：代码侦察四层漏斗、预算、笔记格式（开发部测试部也引用；第 0 层含项目规则采集）
 - `references/design-template.md`：详细设计文档模板，必须照此骨架输出
 - `../references/project-rules.md`：项目规则采集约定（目标仓库 AGENTS.md/CLAUDE.md/GEMINI.md/.cursor/.trae/.claude/.codex 及用户级 ~/.codex/AGENTS.md 等；规则表主存 `repo-notes.md` 第 7 节，需求适用条目在 `codebase-notes.md` 第 8 节）
+- `../references/skill-feedback.md`：缺陷复盘与反哺（项目级 `lessons.md` / 通用级 `skill-proposals.md`；交付后 BUG/变更走新 slug，原 slug 只读）

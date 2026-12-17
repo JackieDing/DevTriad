@@ -22,7 +22,9 @@
 
 ```
 <repo>/.rd/_repo/
-└── repo-notes.md            # 仓库级缓存（跨 slug 共享）：模块地图、既有定义索引、测试命令、规则表；recordedCommit/updatedAt；由设计部按失效规则增量更新
+├── repo-notes.md            # 仓库级缓存（跨 slug 共享）：模块地图、既有定义索引、测试命令、规则表；recordedCommit/updatedAt；由设计部按失效规则增量更新
+├── lessons.md               # 项目级缺陷教训（append-only，跨 slug）：现象/根因/项目做法；只本仓库可见（由测试部写，见 references/skill-feedback.md）
+└── skill-proposals.md       # 通用级技能改进提案（SP-xx，提案不生效，由人在技能仓库确认后合入；防止把项目特例带进跨项目技能）
 
 <repo>/.rd/<slug>/
 ├── pipeline-state.json      # 编排状态：slug/repo/rulesVersion/status(RUNNING|PAUSED|DONE|ABORTED)/ruleFiles(目标仓库规则路径)/round/log（每条含 dispatcher、generatedAt、receipt）
@@ -40,7 +42,9 @@
 │   └── decisions-needed.md # 开发部无法决策的点（NEED_DECISION 时才建）
 ├── 04-qa/
 │   ├── verification-report.md
-│   └── defects.json        # 机器可读缺陷单，每条带受影响 AC 集合
+│   ├── defects.json        # 机器可读缺陷单，每条带受影响 AC 集合
+│   ├── retro.md            # 缺陷复盘（缺陷 id / 根因层 / 哪道门本可拦住 / 通用还是项目级 / 去向）
+│   └── triage.md           # 交付后分诊（仅交付后反馈的新 slug 有：反馈 → 归类 → 依据）
 ├── 05-review/
 │   └── review.json         # 评审部回执
 └── 99-delivery/
@@ -54,11 +58,11 @@
 | | 编排 agent | 需求设计部 | 开发部 | 测试部 | 评审部 |
 |---|---|---|---|---|---|
 | 核心问题 | 下一步该谁、回执过没过门禁 | 做成什么样 | 怎么做到 | 做到了没有 | 测试的结论站不站得住 |
-| 产出物 | `pipeline-state.json` + `delivery-note.md` | `codebase-notes.md` + `design.md` + `split-map.md` | 代码 + `dev-report.md` | `verification-report.md` + `defects.json` | `review.json` |
-| 可写范围 | `99-delivery/` + `pipeline-state.json` | `01-prd/`、`02-design/` | 业务代码 + `03-dev/` | `04-qa/` | 无（只读） |
-| 不可写 | 02~05 目录、业务代码 | 代码、测试产物 | 设计与测试产物 | 业务代码、设计、开发报告 | 一切 |
+| 产出物 | `pipeline-state.json` + `delivery-note.md` | `codebase-notes.md` + `design.md` + `split-map.md` | 代码 + `dev-report.md` | `verification-report.md` + `defects.json` + `retro.md` | `review.json` |
+| 可写范围 | `99-delivery/` + `pipeline-state.json` | `01-prd/`、`02-design/` | 业务代码 + `03-dev/` | `04-qa/` + `_repo/lessons.md`、`_repo/skill-proposals.md`（只能追加，见 `references/skill-feedback.md`） | 无（只读） |
+| 不可写 | 02~05 目录、业务代码 | 代码、测试产物、**技能文件** | 设计与测试产物、**技能文件** | 业务代码、设计、开发报告、**技能文件** | 一切 |
 | 决定权 | 调度顺序、何时暂停转交人 | 需求口径、AC、风险、拆分 | 实现方式 | 缺陷定级、ACCEPT/REJECT | 交付前放行 |
-| 不许做 | 读产物正文、复述内容进 prompt、替部门判断 | 技术选型、编造业务规则、重新提问已决策项 | 自行裁决设计矛盾、绕着已 PASS 的 AC 打补丁 | 凭读代码就给 PASS、跳过 diff、跳过假设核验 | 重做测试、审设计合不合理 |
+| 不许做 | 读产物正文、复述内容进 prompt、替部门判断 | 技术选型、编造业务规则、重新提问已决策项、**把项目特例写进通用提案/技能文件** | 自行裁决设计矛盾、绕着已 PASS 的 AC 打补丁、**直接改技能文件** | 凭读代码就给 PASS、跳过 diff、跳过假设核验、**直接改技能文件** | 重做测试、审设计合不合理 |
 
 边界一句话：**编排 agent 管「下一步该谁」，设计部管「该是什么」，开发部管「怎么实现」，测试部管「是不是真的」，评审部管「真的证明了吗」。**
 
@@ -86,7 +90,14 @@ PRD ──► [编排 agent]（唯一入口；每个节点由它用 subagent 派
             │  REJECT_QA ──► 回测试部
             │  APPROVE（Gate 4 通过）
             ▼
-         交付（编排 agent 生成 99-delivery/delivery-note.md）
+         交付（编排 agent 生成 99-delivery/delivery-note.md，记 deliveredCommit）
+            │
+            └─ 交付后出现 BUG / 真实环境问题 / 口径变更 ──► [编排 agent] 新开 <原slug>-fixN / -v2
+                                                              │  先派 [测试部] 分诊（04-qa/triage.md）
+                                                              ├─ ROUTE_DEV → 开发部返工 → Gate 2/3/4
+                                                              ├─ ROUTE_DESIGN → 设计部先补 → Gate 1 起
+                                                              ├─ REQUIREMENT_CHANGE → 按新需求从设计部走全流程（继承原 DEC/AC 对照）
+                                                              └─ OUT_OF_SCOPE → 回报用户，不启动流水线
 ```
 
 说明：所有方括号节点都是编排 agent 通过 `subagent` 派发的独立子代理，不是主对话直接执行；用户只与编排 agent 对话。
@@ -104,7 +115,7 @@ PRD ──► [编排 agent]（唯一入口；每个节点由它用 subagent 派
 
 - **Gate 4 通过之前不算完成**。只有 `99-delivery/delivery-note.md` 存在且 `pipeline-state.json` 的 `status=DONE` 才算走完流水线。用户中途结束时写 `status=ABORTED`，并记 `abortedAtStage` 和 `missingStages`（如 `["qa","review","delivery"]`）。
 - **怎么判断一次运行是否走了完整流水线**：看 `.rd/<slug>/` 里有没有 `pipeline-state.json`、`04-qa/verification-report.md`、`04-qa/defects.json`、`05-review/review.json`、`99-delivery/delivery-note.md`——缺一个就是没走完（或用 `pipeline-state.json` 的 `status` 和 `log` 的 stage 记录核对）。
-- **旧产物不可续用**：`.rd/<slug>/` 有产物但没有 `pipeline-state.json`，或 `rulesVersion` 不是当前规则版本 → 视为旧流程产物，新开 slug 重跑，不要接着做（上次 `e98a1f21` 的 `.rd/leaf-similarity-stack` 就是这类：没有 `pipeline-state.json`、没有 QA/评审/交付，产物停在旧规则版）。
+- **旧产物不可续用**：`.rd/<slug>/` 有产物但没有 `pipeline-state.json`，或 `rulesVersion` 不是当前规则版本 → 视为旧流程产物，新开 slug 重跑，不要接着做（上次 `e98a1f21` 的 `.rd/leaf-similarity-stack` 就是这类：没有 `pipeline-state.json`、没有 QA/评审/交付，产物停在旧规则版）。**例外：`status=DONE` 且有交付说明的 slug 是已交付基线**，不是旧产物；交付后出问题不改它，新开 `<slug>-fixN` / `<slug>-v2`（见下）。
 
 ### 交付说明的生成
 
@@ -168,6 +179,7 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 | 设计修订后已有代码失效 | 需求设计部 | 开发部 | design.md 变更记录 + 变更的 REQ | 只改受影响的 REQ |
 | **交付时假设被否** | 人（在 delivery-note 第 4 节） | 按性质：业务口径回需求设计部，纯实现取值回开发部 | delivery-note 第 4 节的否决记录 | 改完后重走 Gate 2/3/4；属需求变更，不计入 3 轮上限 |
 | 仅 P2/P3 | 测试部 | ACCEPT | 报告「交付后待办」 | 不阻塞交付 |
+| **交付后 BUG / 真实环境问题 / 口径变更** | 测试部先分诊（`triage.md`） | 新 slug（原 slug 只读）：`route=dev`→开发部返工 `<原slug>-fixN`；`route=design`→设计部补；`requirement_change`→按新需求 `<原slug>-v2` 走完整流程并继承原 DEC/AC 作对照；`out_of_scope`→回报用户 | 原交付说明 + `deliveredCommit` + 反馈原文 | 按分诊归类：新 slug 走对应部门（回归基线 = 原已交付 AC 全集 + 本次影响面） |
 
 回流规则：
 
@@ -179,6 +191,8 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 6. 开发部 `[假设]` 超过 3 条，视为设计有系统性缺口，走 `BLOCKED` 回流而不是继续堆假设。
 7. **返工轮先读 DEC**：任何部门回流重做前，先读 design.md 第 5 章全部 DEC 条目和第 7 章变更记录。已决策的不许重新提问，已变更的 REQ 按新口径做。
 8. **允许动已 PASS 的实现，但必须声明**：开发部返工时如果修复必须改到上轮 PASS 的 AC 对应实现（比如根因在公共函数），直接改，不许绕着打补丁；但必须在 dev-report 第 6 节「回归影响面」列出可能受影响的 AC，测试部据此回归。
+9. **缺陷要复盘反哺，且分项目级/通用级（防止跨项目污染）**：每条 P0/P1 缺陷（含交付后缺陷）测试部写 `04-qa/retro.md`——根因层、本可拦住的那道门、**通用级还是项目级**。**项目级**（只对本仓库成立：业务口径/本项目约定/依赖版本坑）→ `<repo>/.rd/_repo/lessons.md`，只本仓库可见；**通用级**（换任何项目都成立：门禁/检查项/模板/提示词的缺口）→ `<repo>/.rd/_repo/skill-proposals.md`（提案，**不自动生效**，由人在技能仓库确认后合入）。**绝不直接改技能文件**——技能包跨项目共享，项目 A 跑出来的改进直接写进去会污染项目 B。判不准就按项目级。详见 `references/skill-feedback.md`。设计部/开发部/测试部开工前读 `lessons.md` 避免重复踩坑。
+10. **交付后不再是死路**：交付后有 BUG/口径变更时新开 `<原slug>-fixN` / `<原slug>-v2`，先由测试部分诊（`04-qa/triage.md`），原 slug 产物只读不改。才算「线上问题也能走一遍流水线」。
 
 ## 7. 代码侦察：两层笔记（仓库级缓存 + 需求级笔记）
 
@@ -200,7 +214,7 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 - **只做当前阶段的事**：设计部不做技术选型，开发部不做架构升级，测试部不做代码重构，评审部不审设计。发现范围外的优化点，记一行「建议」即可，不展开。
 - **不做无关重构**：改动范围严格对齐 REQ，不顺手格式化、不顺手重命名、不顺手抽公共方法。
 - **不扫盘**：侦察按预算走漏斗，超预算停下写开放问题，够用即停。
-- **不重复读**：上游产物读一次、按章引用。评审部只读 4 份文件的指定章节，design.md 用 grep 定位后按行段读。返工轮只重读 DEC 和变更记录。
+- **不重复读**：上游产物读一次、按章引用。评审部只读 6 份文件的指定章节，design.md 用 grep 定位后按行段读。返工轮只重读 DEC 和变更记录。
 - **回归只跑受影响的**：返工后按 `affectedAcs` + 「本轮变动」回归，不重跑全部 AC。
 - **分批实现分批自测**：≥ 3 个 REQ 或 ≥ 4 个文件时，开发部每批实现完立刻自测，不一次性写完再统一测。
 - **证据只写一遍**：自测证据在第 3 节按编号写一次，AC 对照表只引用编号。
@@ -249,6 +263,14 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 
 你全程只需回应：设计部的一次性提问、开发部 `NEED_DECISION`、最后的假设确认。
 
+### 交付之后（线上 BUG / 真实环境问题 / 需求变更）
+
+**交付完不是终点，但已交付的 slug 不能改。** 交付后出现 BUG 或需求变更时，仍然把「已交付后反馈」交给编排 agent（唯一入口）：
+
+1. 编排 agent 不修改原 slug 的任何产物（交付说明、design、报告是只读基线），新开 `<原slug>-fixN` / `<原slug>-v2`，`pipeline-state.json` 记 `basedOn`、`basedOnCommit`，原交付说明记了 `deliveredCommit`。
+2. 先派**测试部**分诊（`04-qa/triage.md`，见 `qa/SKILL.md` 交付后分诊模式）：已交付契约写清了但实现没做到 → `ROUTE_DEV`；契约缺失/矛盾 → `ROUTE_DESIGN`；业务口径要改 → `REQUIREMENT_CHANGE`（按新需求走，继承原 DEC/已交付 AC）；不属于已交付内容 → `OUT_OF_SCOPE`（回报用户，不修复）。**回归基线** = 原已交付的 AC 全集 + 本次修复影响面。
+3. 修复/变更完成走 Gate 1~4 + 新交付说明；**复盘反哺照常**（`retro.md` → 项目级 `lessons.md` / 通用级 `skill-proposals.md`，通用提案待人在技能仓库确认合入）。
+
 **为什么必须从 PRD 起就交给编排 agent，而不是直接找设计部**：测试部、评审部只有在编排 agent 调度时才会出现。没有编排 agent，设计完就直接接着开发、开发完就直接等你验收，中间没有任何人检查"该叫测试部了"——测试部就被跳过了。上一轮任务就是这样：`e98a1f21` 会话从头到尾没加载过编排 agent 和任何部门技能（全 0 次），`.rd/` 下也没有 `04-qa/`。
 
 ### 各 agent 定义
@@ -256,7 +278,7 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 - [orchestrator/SKILL.md](orchestrator/SKILL.md) —— 编排 agent：调度、门禁判定、回流路由、暂停转交
 - [requirement-design/SKILL.md](requirement-design/SKILL.md) —— 需求设计部：一次性提问、DEC 落盘、代码侦察、拆分与编号段、影响面、自审、追加模式
 - [development/SKILL.md](development/SKILL.md) —— 开发部：基线、分批实现、反例自测、NEED_DECISION、假设上限、根因、回归影响面声明
-- [qa/SKILL.md](qa/SKILL.md) —— 测试部：环境确认、范围核对、diff 必读、PRD 抽查、假设核验、只回归受影响 AC
+- [qa/SKILL.md](qa/SKILL.md) —— 测试部：环境确认、范围核对、diff 必读、PRD 抽查、假设核验、只回归受影响 AC、缺陷复盘、交付后分诊
 - [review/SKILL.md](review/SKILL.md) —— 评审部：独立复核测试结论，复跑抽检
 
 模板与指南在：
@@ -265,6 +287,7 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 - [requirement-design/references/design-template.md](requirement-design/references/design-template.md) —— 详细设计文档模板
 - [qa/references/verification-checklist.md](qa/references/verification-checklist.md) —— 交付前验证清单 + 报告骨架
 - [references/project-rules.md](references/project-rules.md) —— 项目规则采集约定（读哪些规则文件、怎么记、怎么验）
+- [references/skill-feedback.md](references/skill-feedback.md) —— 缺陷复盘与技能改进：通用级 vs 项目级分类、`lessons.md` / `skill-proposals.md`、交付后入口，防跨项目污染
 - [references/delivery-note-template.md](references/delivery-note-template.md) —— 交付说明模板
 
 ### 安装（DSH bundle 插件）

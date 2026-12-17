@@ -8,6 +8,8 @@
 - 一句话说明：
 - 涉及 REQ：REQ-01、REQ-02 …
 - **PRD 基准**：快照指纹 `<xxx>`（`01-prd/prd.md`）。本次交付对应的是这个版本；此后的 PRD 变更不自动生效，需重开需求。三个月后业务方拿新版 PRD 来对照时，这是唯一的仲裁凭据。
+- **交付版本**：`deliveredCommit` `<git HEAD 短哈希或 tag>`，`deliveredAt` `<ISO 时间>`；交付后出问题（线上 BUG / 口径变更）以它为准，原 slug 产物只读不改，新开 `<slug>-fixN` / `<slug>-v2`（见 `references/skill-feedback.md` §5）
+- **本次产生的改进**：`04-qa/retro.md`（复盘）、`_repo/lessons.md` 新增 <n> 条项目级教训、`_repo/skill-proposals.md` 新增 <m> 条通用提案（待人工在技能仓库确认后合入）
 
 ## 2. 改了哪些文件
 
