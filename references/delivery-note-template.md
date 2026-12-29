@@ -8,8 +8,10 @@
 - 一句话说明：
 - 涉及 REQ：REQ-01、REQ-02 …
 - **PRD 基准**：快照指纹 `<xxx>`（`01-prd/prd.md`）。本次交付对应的是这个版本；此后的 PRD 变更不自动生效，需重开需求。三个月后业务方拿新版 PRD 来对照时，这是唯一的仲裁凭据。
-- **交付版本**：`deliveredCommit` `<git HEAD 短哈希或 tag>`，`deliveredAt` `<ISO 时间>`；交付后出问题（线上 BUG / 口径变更）以它为准，原 slug 产物只读不改，新开 `<slug>-fixN` / `<slug>-v2`（见 `references/skill-feedback.md` §5）
-- **本次产生的改进**：`04-qa/retro.md`（复盘）、`_repo/lessons.md` 新增 <n> 条项目级教训、`_repo/skill-proposals.md` 新增 <m> 条通用提案（待人工在技能仓库确认后合入）
+- **交付版本**：`deliveredCommit` `<git HEAD 短哈希，非 git 记 non-git>`，`deliveredAt` `<ISO 时间>`，`deliveryStatusHash` `<git status（剔除 .rd）的 SHA-256>`
+- **完整交付快照（重要）**：流水线**不自动执行 `git commit`**，所以 `deliveredCommit` 只是交付时的 HEAD，**可能不含本次未提交的代码改动**。本次真实交付内容 = `deliveredCommit` + 同目录下的 `99-delivery/delivery.patch`（已跟踪文件相对 HEAD 的完整 diff）+ `99-delivery/untracked/`（未跟踪新增文件原样副本）。核对环境一致时先看 `deliveryStatusHash`，再看这三个快照（见 `skill-feedback.md` §5）。
+- **交付后来源（仅交付后修复/变更新 slug 填写）**：`basedOn` `<原slug>`，`basedOnCommit` `<原 slug 的 deliveredCommit + 快照>`；原 slug 产物只读不改。
+- **本次产生的改进**：`04-qa/retro.md`（各轮累计复盘，共 <k> 条缺陷复盘记录；口径：retro 各轮条目数）、`_repo/lessons.md` 本次新增 <n> 条项目级教训（口径：各轮 QA 回执 `lessons` 求和）、`_repo/skill-proposals.md` 本次新增 <m> 条通用提案 `<SP-xx ~ SP-yy>`（口径：各轮 QA 回执 `proposals` 求和；待人工在技能仓库确认后合入）
 
 ## 2. 改了哪些文件
 
@@ -31,7 +33,9 @@
 |---|---|---|
 | 测试报告 | `04-qa/verification-report.md` | 存在 |
 | 缺陷单 | `04-qa/defects.json` | 存在 |
-| 评审回执 | `05-review/review.json` | 存在（verdict=APPROVE） |
+| 评审回执 | `05-review/review.json` | 存在（verdict=APPROVE，由评审部写入） |
+| 缺陷复盘 | `04-qa/retro.md` | 存在（含各轮追加记录） |
+| 交付快照 | `99-delivery/delivery.patch` + `99-delivery/untracked/`（非 git 为变更清单记录） | 已落盘 |
 | 流水线状态 | `pipeline-state.json`（status=DONE，含 qa/review 调度记录） | 存在 |
 
 | 未验证 AC | 原因 | 谁在什么环境补验 |
@@ -40,7 +44,7 @@
 
 ## 4. 需要你确认的假设
 
-> 设计部（AS）和开发部一路标下来的 [假设]，全部汇总在这里。测试部已逐条核验过的会标「已验证」，**未验证的每条都要你点头或否掉**，没人确认的假设不许静默带上线。
+> 设计部（AS）、开发部一路标下来的 [假设]，以及评审部检查项 13 识别出的「假 DEC 实为 AS」条目（回执 `assumptionsForDelivery`），全部汇总在这里。测试部已逐条核验过的会标「已验证」，**未验证的每条都要你点头或否掉**，没人确认的假设不许静默带上线。
 > **否掉不是终点**：按 README 第 6 节「交付时假设被否」回流——业务口径的否掉回需求设计部，纯实现取值的回开发部；改完重走 Gate 2/3/4，属需求变更不计入 3 轮上限。在「否决后回到」列写清去处。
 
 | 编号 | 来源（设计/开发） | 假设内容 | 测试核验结论 | 依据 | 不成立时的后果 | 你的决定 | 否决后回到 |

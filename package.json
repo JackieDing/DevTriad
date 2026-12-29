@@ -1,6 +1,6 @@
 {
   "name": "dsh-devtriad",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "DevTriad：研发中心智能体协作方案（编排 agent + 需求设计部 / 开发部 / 测试部 / 评审部四个部门 subagent）。以 DSH bundle 插件方式一键安装。",
   "type": "module",
   "main": "lib/index.js",

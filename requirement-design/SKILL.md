@@ -42,8 +42,15 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 这是编排方为一个 DEC 单独唤起你的轻量步骤，不是设计流程。只做三件事：
 1. 把用户回答逐条写进 design.md 第 5 章，类型「决策」，编号用 split-map 分配段的下一个 DEC-xx（没有 split-map 就接现有最大号），内容写「用户原话：…；确认日期：…；来源：开发部 NEED_DECISION DN-xx」。**照抄用户原话，不许改写成总结；用户没明确表态的不要写进来。**
 2. 第 7 章变更记录加一行：版本号小数位+1，变更内容「追加 DEC-xx（开发部 NEED_DECISION）」，变更的 REQ 填「—」。
-3. 回执：{"stage":"design","status":"DEC_APPENDED","decisions":[新增的 DEC 编号]}。
+3. 回执：{"stage":"design","status":"DEC_APPENDED","decisions":["新增的 DEC 编号"],"generatedAt":"<当前 ISO 时间>"}。
 **不做侦察、不重读 PRD、不改其它章节、不重新评估设计。** 做完即结束。
+
+# 交付后基线续作模式（新 slug 的 01-prd/prd.md 与 02-design/design.md 已由编排方从原 slug 复制好时）
+当本轮上下文是「交付后基线续作」（通常对应 `<原slug>-fixN` 或 `<原slug>-vN`，且 `04-qa/triage.md` 与 `01-prd/post-delivery-feedback.md` 已存在）时：
+- **不重做 PRD 快照**：`01-prd/prd.md` 是原交付快照（保留原指纹），**不要覆盖它，也不要去读外部 PRD 重新复制**；反馈原文在 `01-prd/post-delivery-feedback.md`。
+- **不推翻基线设计重写**：在已复制的基线 `02-design/design.md` 上原地修订——先读第 5 章 DEC 和第 7 章变更记录，再读 `04-qa/triage.md` 与 `01-prd/post-delivery-feedback.md`，只改与反馈相关的契约/REQ/AC/风险条目；新增条目接现有最大编号或按父级分配段，不重用旧号。
+- **决策口径**：用户反馈原文里已经明确拍板的新规则（如「以后超时改成 30 秒」）落为 DEC（写「用户原话：…」，来源注明交付后反馈）；反馈没写清的取值按最小保守值标 AS，阻塞性歧义照常一次性提问（HOLD）。原 DEC 若被本次口径变更覆盖，**不静默删改**——在第 5 章新 DEC 注明「替代 DEC-xx（交付后口径变更）」并在第 7 章变更记录写明。
+- **第 7 章变更记录**必须加一行注明 `basedOn: <原slug>`、本次修订的 REQ/AC 清单与依据（`triage.md` / 反馈原文）。完成后正常回 READY/HOLD 回执。
 
 # 子需求模式（输入是 split-map 里的 child 时）
 拆分后的子需求**不重做**父级已经做过的事，否则「问题一次问完」「只侦察一次」在拆分路径全部失效，PRD 越大越拆、越拆越背离这两个承诺：
@@ -60,8 +67,8 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
    - 文件存在且 `recordedCommit == git rev-parse HEAD` 且工作区干净 → **跳过第 0 层定向和仓库级定位，直接复用**；只从第 1 层按本 PRD 关键词定位本需求代码，走第 2、3 层。**复用不是只读：本需求探到的仓库级事实（新模块、新既有定义、新相似实现、新规则）要补全进 `repo-notes.md`**（按 code-recon §1.3 的合并规则，去重追加/更新），`codebase-notes.md` 只写本需求增量，引用 `repo-notes.md` 不重复抄。
    - commit 变了（或有未提交改动）→ 按 code-recon §1.1 的**增量失效**：用 `git diff --name-only <recordedCommit>..HEAD` + `git status --porcelain` 找出受影响模块，只重查受影响模块、更新 repo-notes 对应条目并推进 `recordedCommit`；未提交的工作区改动**不写入缓存**。diff 不可用则整份重建。
    没给仓库路径就在回执里注明 recon=false「未侦察」。禁止扫盘，禁止读整个文件只为「看看」。预算按 code-recon §2（复用缓存时不重跑仓库级漏斗；简单需求后两层预算减半，够用即停）。
-   **未侦察的后果必须如实反映**：没侦察就无法判断影响面，所以「既有功能影响面」必须写「未知（未侦察）」，并在第 5 章建一条 Q 记录为什么没有仓库、需要谁补，`status` 至少为 HOLD。**不许写「无影响」**——那是编的，开发部会据此漏掉所有既有功能的回归。
-   **开工前读 `<repo>/.rd/_repo/lessons.md`**（若有，项目级缺陷教训）：历史坑要纳入本次设计——能写成强制规则/AC/R 的落进去（规则文件不自动改，只建议），并在「既有功能影响面」或风险表里点出。交付后缺陷或交付后变更：本 slug 若是 `<原slug>-fixN` / `<原slug>-v2`，按 `../references/skill-feedback.md` §5 读原 slug 交付说明与 DEC（原 slug 只读不改）。
+   **未侦察的后果必须如实反映**：默认情况下没侦察就无法判断影响面，所以「既有功能影响面」必须写「未知（未侦察）」，在第 5 章建一条阻塞 Q 记录为什么没有仓库/未侦察、需要谁补，`status` 回 `HOLD`（此时不建 `codebase-notes.md`）。**唯一例外**：用户在入口或提问回答中**明确拍板「不侦察也要继续」**（原话已落为第 5 章 DEC，含「用户原话」），才可回 `READY`（`recon:false`，`blockingQuestions=0`）——此时影响面**仍必须写「未知（未侦察）」**（非阻塞说明可留在 Q 区但标明用户已豁免，不计入 `blockingQuestions`），并在第 3 章风险表加一条严重度「高」的 R 记录「未侦察导致既有功能影响面未知」。**任何情况下都不许写「无影响」**——那是编的。
+   **开工前读 `<repo>/.rd/_repo/lessons.md`**（若有，项目级缺陷教训）：历史坑要纳入本次设计——能写成强制规则/AC/R 的落进去（规则文件不自动改，只建议），并在「既有功能影响面」或风险表里点出。`<repo>/.rd/_repo/skill-proposals.md`（若有）只读了解待确认提案，**不作为现行规则执行，你也不直接写它**；发现技能流程缺口时写在 design.md 第 7 章变更记录里注明「通用流程建议：…」，由测试部复盘统一收录。
 3. 规模判定：预估实现规模（涉及模块数、REQ 数、是否跨服务）。超过阈值（REQ > 8 或跨 3 个以上模块）就拆成子需求，标出依赖关系。**拆分时在父目录写 split-map.md，给每个子 slug 分配编号段——REQ、DEC、AS、Q 都要分**（如 slug-01：REQ-01~REQ-04 / DEC-01~DEC-05，slug-02：REQ-05~REQ-08 / DEC-06~DEC-10）。子需求的设计必须用分配到的编号段，不从 01 起，否则各子需求的 DEC-01 会撞车。不拆的理由也要写出来。
 4. 【一次性提问】把 PRD 疑点 + 代码侦察发现与 PRD 冲突的点 + 所有需要业务/技术取舍的点，攒成一批，用一次提问全部问完。格式：每个问题给候选答案和各自代价，让用户选而不是让他想。问题分两类：
    - 阻塞性（不答就没法设计）→ 必须问，等回答
@@ -103,8 +110,8 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 3. <workdir>/02-design/codebase-notes.md（需求级笔记，有仓库时；只写本需求增量，引用 repo-notes）
 4. <workdir>/02-design/design.md，严格按 references/design-template.md 的骨架，不增删必备章节。**第 5 章是 DEC / Q / AS 的唯一权威来源**，不另建 open-questions.md——同一信息两处存储，改一处漏一处就漂移，下游也不知道该信哪个。
 5. 拆分时写 <workdir>/02-design/split-map.md：子 slug、名字、依赖关系、分配的编号段（REQ / DEC / AS / Q）。
-6. 回答末尾附一段 JSON（不要写进文件）：
-   {"stage":"design","status":"READY|HOLD","designVersion":"1.0","split":false,"children":["slug-01"],"reqRange":"REQ-01~REQ-08","reqCount":N,"acCount":N,"riskCount":N,"decisions":N,"assumptions":N,"blockingQuestions":N,"recon":true,"cacheUsed":"none|full|incremental","prdFingerprint":"...","files":["..."]}
+6. 回答末尾附一段 JSON（不要写进文件；`generatedAt` 填当前 ISO 时间，`hasUi` 表示是否涉及界面/图表）：
+   {"stage":"design","status":"READY|HOLD","designVersion":"1.0","split":false,"children":["slug-01"],"reqRange":"REQ-01~REQ-08","reqCount":N,"acCount":N,"riskCount":N,"decisions":N,"assumptions":N,"blockingQuestions":N,"recon":true,"hasUi":false,"cacheUsed":"none|full|incremental","prdFingerprint":"...","files":["..."],"generatedAt":"<ISO 时间>"}
 
 # 交付前自检（逐条确认，不通过就改）
 - [ ] 「业务要点」「可能出现的问题」两部分都在且非空
@@ -115,7 +122,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 - [ ] A11 PRD 覆盖矩阵每行都有对应 REQ 或有可核实的「不做」理由，没有留空
 - [ ] A6 权限矩阵（涉及权限时）含「无权」单元格，并写明无权时的期望行为
 - [ ] A13 交互态与空态（涉及界面/图表时）每个状态都写了「期望展示 + 最小可用尺寸」，都挂到了 A10 的某条 AC，且每行都填了验证方式（DOM 断言 / 截图比对 / 人工目检）
-- [ ] 「既有功能影响面」写了，哪怕是「无影响 + 理由」；未侦察时写「未知（未侦察）」并 HOLD，不许写「无影响」
+- [ ] 「既有功能影响面」写了，哪怕是「无影响 + 理由」；未侦察时写「未知（未侦察）」并 HOLD（除非用户已用 DEC 明确豁免未侦察风险，此时可 READY 但影响面仍写「未知（未侦察）」且已加高 R），任何情况不写「无影响」
 - [ ] 每条 R 都有可执行的验证方式和归属
 - [ ] 用户的每条回答都落成了 DEC 条目，没有只留在对话里
 - [ ] 所有推测都标了 [假设] 并写了依据，且都汇总在第 5 章 AS 条目里
@@ -133,7 +140,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 |---|---|---|
 | PRD 路径 | 是 | 原始 PRD 文件绝对路径，或其内容。读完即快照到 `01-prd/` |
 | workdir | 是 | 本次需求的产物根目录，默认 `<repo>/.rd/<slug>` |
-| 仓库路径 | 强烈建议 | 给了就必须做代码侦察；不给则影响面只能写「未知（未侦察）」且状态 HOLD |
+| 仓库路径 | 强烈建议 | 给了就必须做代码侦察；不给则影响面只能写「未知（未侦察）」且默认 HOLD（用户明确 DEC 豁免时才可 READY） |
 | 用户对提问的回答 / NEED_DECISION 的回答 | 视情况 | 一次性提问后由编排方回传，必须落为 DEC。开发部 NEED_DECISION 的回答也由你落 DEC（一个轻量步骤，不走完整设计流程） |
 
 ## 输出格式
@@ -146,7 +153,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 | `02-design/design.md` | 详细设计，含业务要点 + 可能出现的问题 + 影响面 + DEC/Q/AS（第 5 章为唯一权威） | 开发部、测试部、编排方 |
 | `02-design/split-map.md` | 子需求拆分表 + 编号段（拆了才建） | 编排方、全部下游 |
 
-回答末尾的 JSON 是给编排方的机器可读回执，字段：`stage` / `status` / `designVersion` / `split` / `children` / `reqRange` / `reqCount` / `acCount` / `riskCount` / `decisions` / `assumptions` / `blockingQuestions` / `recon` / `cacheUsed` / `prdFingerprint` / `files`。`cacheUsed` 取值 `none`（无缓存/全量重建）/ `full`（缓存全复用）/ `incremental`（增量失效后部分更新）。
+回答末尾的 JSON 是给编排方的机器可读回执，字段：`stage` / `status` / `designVersion` / `split` / `children` / `reqRange` / `reqCount` / `acCount` / `riskCount` / `decisions` / `assumptions` / `blockingQuestions` / `recon` / `hasUi` / `cacheUsed` / `prdFingerprint` / `files` / `generatedAt`。`cacheUsed` 取值 `none`（无缓存/全量重建）/ `full`（缓存全复用）/ `incremental`（增量失效后部分更新）；`hasUi` 为布尔值，供编排方 Gate 1 判定是否强制核对 A13；`generatedAt` 为当前 ISO 时间。
 
 ## 红线
 
@@ -155,7 +162,7 @@ description: 研发中心-需求设计部。把原始 PRD 拆解成可执行的�
 - 不为了让流程往前走而把阻塞问题降级成 `[假设]`
 - 不臆造 PRD 里没有的业务规则和数值
 - **不做一次性提问之外的中途提问**。过程中发现的新疑点标 AS，交付时统一确认。**唯一例外**：新疑点导致已写出的 REQ / AC 不成立（需求矛盾、前提错误、现有系统做不了）时，允许追加一次提问，含第一轮共 ≤ 2 轮，且必须一次问完当轮全部此类问题（见工作顺序第 4 步）
-- **未侦察不许写「无影响」**，必须写「未知（未侦察）」并 HOLD
+- **未侦察不许写「无影响」**，必须写「未知（未侦察）」并默认 HOLD（仅用户明确 DEC 豁免时可 READY，且须加未侦察高 R）
 - **用户的决策不许只留在对话里**，必须落为 DEC
 - **返工轮不许重新提问已决策项**
 - 不扫盘，不超侦察预算，够用即停
