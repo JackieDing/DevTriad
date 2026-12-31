@@ -10,7 +10,7 @@
 
 ## 0. 项目规则与入口路由
 
-**项目规则采集（所有部门）**：目标项目与用户级的各类 agent 规则文件**必须被显式读取**——DSH 的 `agent-instructions` 只自动注入「会话 cwd 所在项目」的 `AGENTS.md`/`CLAUDE.md` 链和用户级 `~/.dsh/AGENTS.md`；当会话 cwd 是 `E:\Agent\develop-dep`、目标仓库在别处时，目标仓库的规则不会被自动注入到部门子代理。要读的不止 `AGENTS.md`：还有 `CLAUDE.md`、`GEMINI.md`、`.cursor/rules/`、`.cursor/skills/`、`.trae/rules/`、`.claude/`、`.codex/`、`.github/copilot-instructions.md`、`.serena/memories/`，以及用户级 `~/.codex/AGENTS.md`（这份常有跨项目的硬规则，DSH 不会注入）、`~/.claude/CLAUDE.md`。完整清单与冲突处理见 `references/project-rules.md`。所以：
+**项目规则采集（所有部门）**：目标项目与用户级的各类 agent 规则文件**必须被显式读取**——DSH 的 `agent-instructions` 只自动注入「会话 cwd 所在项目」的 `AGENTS.md`/`CLAUDE.md` 链和用户级 `~/.dsh/AGENTS.md`；当会话 cwd 不是目标仓库（例如在技能仓库或另一个项目里）、目标仓库在别处时，目标仓库的规则不会被自动注入到部门子代理。要读的不止 `AGENTS.md`：还有 `CLAUDE.md`、`GEMINI.md`、`.cursor/rules/`、`.cursor/skills/`、`.trae/rules/`、`.claude/`、`.codex/`、`.github/copilot-instructions.md`、`.serena/memories/`，以及用户级 `~/.codex/AGENTS.md`（这份常有跨项目的硬规则，DSH 不会注入）、`~/.claude/CLAUDE.md`。完整清单与冲突处理见 `references/project-rules.md`。所以：
 
 - 编排 agent 在入口检查时找到目标仓库的规则文件路径（`ruleFiles`），传路径给每个 subagent
 - 设计部按 `references/project-rules.md` 采集规则，完整规则表记入仓库级缓存 `repo-notes.md` 第 7 节，需求级 `codebase-notes.md` 第 8 节只列本需求适用条目（均标来源文件:行），把可判定的规则转成 AC / R
@@ -323,7 +323,7 @@ dsh plugin --profile desktop add github:JackieDing/DevTriad#<commit-sha 或 tag>
 
 - **技能目录里只会出现 `devtriad`**：四个部门 SKILL 的 frontmatter 设了 `disable-model-invocation: true` + `user-invocable: false`，模型不会自动加载它们、用户也不能用 `/devtriad-requirement-design` 之类直接调用，`skill` 工具同样加载不到。它们只能由编排 agent 按路径交给 subagent 去读文件。
 - 插件加载时会把技能目录的 `resourceBase` 指向包内对应目录（如 `.../dsh-devtriad/orchestrator`），所以编排 SKILL 中引用资源要用**相对技能目录**的路径（如 `../references/project-rules.md`）。
-- 若插件未安装（或没重启 DSH），兜底是：把 `E:\Agent\develop-dep` 加入 preset `cordis.patch.yml` 的 `skill-filesystem.customSkillDirs`（**当前未加**，避免与插件重复注册）；兜底时 `README.md`/`AGENTS.md` 因无 frontmatter 会被忽略，四个部门因 `disable-model-invocation` 不进目录。
+- 若插件未安装（或没重启 DSH），兜底是：把本技能仓库的本地路径加入 preset `cordis.patch.yml` 的 `skill-filesystem.customSkillDirs`（**当前未加**，避免与插件重复注册）；兜底时 `README.md`/`AGENTS.md` 因无 frontmatter 会被忽略，四个部门因 `disable-model-invocation` 不进目录。
 
 用法：`/devtriad` 起头，后面跟 PRD 路径和仓库路径；或让模型自动按 `devtriad` 的 description 选中它。用户贴原始 PRD 时，应加载的是 `devtriad`。
 
