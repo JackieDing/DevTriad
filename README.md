@@ -305,17 +305,21 @@ PRD 太大时设计部在 Gate 1 之前拆：`split=true`，`children` 列出子
 
 ### 安装（DSH bundle 插件）
 
-本仓库同时是一个 DSH bundle 插件（`dsh-devtriad`），用一行命令安装：
+本仓库同时是一个 DSH bundle 插件（`dsh-devtriad`），直接从 GitHub 公开仓库安装，一行命令：
 
 ```bash
-# 开发目录（link 方式，改完源码重启即生效）
-dsh plugin --profile desktop add link:E:\Agent\develop-dep
+# 从 GitHub 公开仓库安装
+dsh plugin --profile desktop add github:JackieDing/DevTriad
 
-# 或打包后安装 tarball（npm pack 生成的 .tgz）
-dsh plugin --profile desktop add <path>\dsh-devtriad-0.2.0.tgz
+# 固定到某个 commit / tag（避免装到 main 的最新改动）
+dsh plugin --profile desktop add github:JackieDing/DevTriad#<commit-sha 或 tag>
 ```
 
+`dsh plugin ... add` 会把参数原样转给 profile 目录的 pnpm 安装（等价于在 profile 里 `pnpm add github:JackieDing/DevTriad`），再把声明了 `dsh.bundle` 的 `dsh-devtriad` 记进 profile `package.json` 的 `dsh.profile.bundles`。安装需要本机有 git、能访问 github.com。
+
 安装后 DSH 会自动识别包里的 `dsh.bundle`（`cordis.patch.yml`）并加载 `lib/index.js`——它通过 `ctx.skills.registerProvider` 注册 5 个技能：入口 `devtriad` + 四个部门 `devtriad-requirement-design` / `devtriad-development` / `devtriad-qa` / `devtriad-review`。**DSH 需重启一次生效**。
+
+> `github:` 版本锁在安装时的 commit，不会自动跟 main 走；上游更新后重新执行一次 `add` 即可。只有维护/贡献本技能时才需要 `link:` 指向本地工作副本（见 AGENTS.md），普通使用不需要本地目录。
 
 - **技能目录里只会出现 `devtriad`**：四个部门 SKILL 的 frontmatter 设了 `disable-model-invocation: true` + `user-invocable: false`，模型不会自动加载它们、用户也不能用 `/devtriad-requirement-design` 之类直接调用，`skill` 工具同样加载不到。它们只能由编排 agent 按路径交给 subagent 去读文件。
 - 插件加载时会把技能目录的 `resourceBase` 指向包内对应目录（如 `.../dsh-devtriad/orchestrator`），所以编排 SKILL 中引用资源要用**相对技能目录**的路径（如 `../references/project-rules.md`）。
